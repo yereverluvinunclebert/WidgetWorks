@@ -105,20 +105,10 @@ Private mDemoCanvas As clsWidgetCanvas
 Private mNextEventIndex As Long
 Private Const GAUGE_CANVAS_NAME As String = "CPU gauge"
 
-' Stage 8D2: one UI-thread frame scheduler and independent property animations.
-' Currency provides an eight-byte buffer for the Win32 LARGE_INTEGER outputs.
-' Its fixed-point scaling cancels when the counter difference is divided by frequency.
-Private Declare Function QueryPerformanceCounter Lib "kernel32" (ByRef counter As Currency) As Long
-Private Declare Function QueryPerformanceFrequency Lib "kernel32" (ByRef frequency As Currency) As Long
-
-Private mSchedulerReady As Boolean
-Private mFramePending As Boolean
+' Stage 8E2: the host owns the native timer and presentation counter.
+Private mScheduler As cWidgetScheduler
 Private mFrameBusy As Boolean
 Private mScheduledFrames As Double
-Private mAnimations As Collection
-Private mAnimationFrequency As Currency
-' Terminal tracks wait here until collection traversal and rendering finish.
-Private mAnimationNotifications As Collection
 Private WithEvents mDemoPuffScale As cVisualAnimation
 Attribute mDemoPuffScale.VB_VarHelpID = -1
 Private WithEvents mDemoPuffFade As cVisualAnimation
@@ -220,15 +210,19 @@ Public Sub vbFormSetup()
     ' Render the complete visual tree and present the finished bitmap once.
     Call RedrawWidgets
     mScheduledFrames = 0
-    Set mAnimations = New Collection
-    Set mAnimationNotifications = New Collection
-    mAnimationFrequency = 0
-    mSchedulerReady = True
+    Set mScheduler = New cWidgetScheduler
+    Call mScheduler.Initialise(mEngine)
     
     ' now we paint the image using Cairo, (unfinished) Cairo HAS to load from file as the process to get Cairo to load from a collection is rather tricky using VB6 (Cairo requires a callback as input)
     'Call drawAlphaPngCairo(GetDC(0&), hVBFormHwnd, App.Path & "\player.png", 50, 350)
+    
+Call fullScreenForm.CreateDemoWidget
 
-    Call TestIndependentEngine
+Call fullScreenForm.WatchDemoLeft(450, 2000, True)
+
+Call fullScreenForm.PuffDemoWidget(7000)
+
+Call fullScreenForm.TestIndependentScheduler
 
     On Error GoTo 0
     Exit Sub
@@ -304,10 +298,10 @@ Public Sub ReleaseVisuals()
     Dim eventHost As cImageEventHost
 
     ' Stop scheduled work and native input before dismantling the tree.
-    mSchedulerReady = False
     tmrWidgetFrame.Enabled = False
-    mFramePending = False
-    Call DiscardAnimations(vaShutdown)
+    If Not mScheduler Is Nothing Then Call mScheduler.Shutdown
+    Set mScheduler = Nothing
+    Call ClearDemoAnimationReferences
     If gPrevWndProc <> 0 Then
         SetWindowLong Me.hwnd, GWL_WNDPROC, gPrevWndProc
         gPrevWndProc = 0
@@ -886,26 +880,18 @@ End Sub
 ' Stage 8D1: request a redraw without rendering immediately. Multiple requests
 ' before the next timer event are represented by a single dirty flag.
 Public Sub RequestWidgetRefresh()
-    If Not mSchedulerReady Then Exit Sub
-    mFramePending = True
+    If mScheduler Is Nothing Then Exit Sub
+    Call mScheduler.RequestWidgetRefresh
     Call UpdateFrameTimer
 End Sub
 
-Private Function AnimationCount() As Long
-    If Not mAnimations Is Nothing Then AnimationCount = mAnimations.count
-End Function
-
-Private Function NotificationCount() As Long
-    If Not mAnimationNotifications Is Nothing Then NotificationCount = mAnimationNotifications.count
-End Function
-
 Private Sub UpdateFrameTimer()
     Dim needed As Boolean
-    needed = mSchedulerReady And (mFramePending Or AnimationCount() > 0 Or NotificationCount() > 0)
+    If Not mScheduler Is Nothing Then needed = mScheduler.HasWork
     If tmrWidgetFrame.Enabled <> needed Then tmrWidgetFrame.Enabled = needed
 End Sub
 
-' One animation per visual/property pair; other tracks remain independent.
+' Compatibility entry points: the host wakes the timer after each request.
 ' Call on the UI thread outside rendering and subclass callbacks.
 Public Sub AnimateVisual(ByVal visual As IVisual, _
                          ByVal propertyId As VisualAnimationProperty, _
@@ -921,47 +907,12 @@ Public Function StartVisualAnimation(ByVal visual As IVisual, _
                          ByVal destination As Double, _
                          ByVal durationMs As Long, _
                          Optional ByVal easing As VisualAnimationEasing = vaLinear) As cVisualAnimation
-    Dim rootVisual As IVisual
-    Dim animation As cVisualAnimation, oldAnimation As cVisualAnimation
-    Dim Target As IVisual, started As Currency
-    Dim i As Long
-
-    If Not mSchedulerReady Then Err.Raise 5, "StartVisualAnimation", "Scheduler not ready"
-    If Not IsAttachedVisual(visual) Then Err.Raise 5, "StartVisualAnimation", "Visual is not attached"
-    Set rootVisual = Root
-    If visual Is rootVisual Then Err.Raise 5, "StartVisualAnimation", "Cannot animate the root Canvas"
-    If mAnimationFrequency <= 0 Then
-        If QueryPerformanceFrequency(mAnimationFrequency) = 0 Or mAnimationFrequency <= 0 Then
-            mAnimationFrequency = 0
-            Err.Raise vbObjectError + 2060, "StartVisualAnimation", "Performance counter frequency unavailable"
-        End If
-    End If
-    If QueryPerformanceCounter(started) = 0 Then
-        Err.Raise vbObjectError + 2061, "StartVisualAnimation", "Performance counter unavailable"
-    End If
-
-    ' Validate the new request before touching existing tracks.
-    Set animation = New cVisualAnimation
-    Call animation.Initialise(visual, propertyId, destination, durationMs, easing, started)
-    If mAnimations Is Nothing Then Set mAnimations = New Collection
-
-    ' A no-op request still cancels a previous track for the same property.
-    If Not animation.IsNoOp Then
-        Call CancelCaptureForVisual(visual)
-        mAnimations.Add animation
-    End If
-
-    For i = mAnimations.count To 1 Step -1
-        Set oldAnimation = mAnimations(i)
-        If Not oldAnimation Is animation Then
-            Set Target = oldAnimation.Target
-            If Target Is visual Then
-                If oldAnimation.AnimatedProperty = propertyId Then Call RetireAnimation(i, vaReplaced)
-            End If
-        End If
-    Next i
-    ' A no-op is a successful, deferred completion, not a running track.
-    If animation.IsNoOp Then Call QueueAnimationResult(animation, vaCompleted)
+    Dim animation As cVisualAnimation
+    If mScheduler Is Nothing Then Err.Raise 5, "StartVisualAnimation", "Scheduler not ready"
+    Set animation = mScheduler.StartVisualAnimation(visual, propertyId, destination, durationMs, easing)
+    ' Native capture is a host responsibility, not a scheduler responsibility.
+    ' Only a validated, running animation interrupts capture.
+    If animation.Result = vaRunning Then Call CancelCaptureForVisual(visual)
     Set StartVisualAnimation = animation
     Call UpdateFrameTimer
 End Function
@@ -973,77 +924,21 @@ Public Sub AnimateCanvasLeft(ByVal canvas As clsWidgetCanvas, _
     Call AnimateVisual(canvas, vaLeft, destinationX, durationMs, vaLinear)
 End Sub
 
-Private Sub QueueAnimationResult(ByVal animation As cVisualAnimation, _
-                                 ByVal outcome As VisualAnimationResult)
-    If animation.Result <> vaRunning Then Exit Sub
-    If mAnimationNotifications Is Nothing Then Set mAnimationNotifications = New Collection
-    mAnimationNotifications.Add animation
-    Call animation.MarkFinished(outcome)
-End Sub
-
-Private Sub RetireAnimation(ByVal index As Long, ByVal outcome As VisualAnimationResult)
-    Dim animation As cVisualAnimation
-    Set animation = mAnimations(index)
-    Call QueueAnimationResult(animation, outcome)
-    mAnimations.Remove index
-End Sub
-
 ' Cancel precisely one track using its returned object reference.
 Public Sub CancelAnimation(ByVal animation As cVisualAnimation)
-    Dim item As cVisualAnimation, i As Long
-    If animation Is Nothing Then Exit Sub
-    If mAnimations Is Nothing Then Exit Sub
-    For i = mAnimations.count To 1 Step -1
-        Set item = mAnimations(i)
-        If item Is animation Then
-            Call RetireAnimation(i, vaCancelled)
-            Exit For
-        End If
-    Next i
+    If mScheduler Is Nothing Then Exit Sub
+    Call mScheduler.CancelAnimation(animation)
     Call UpdateFrameTimer
 End Sub
 
 Public Sub StopAllAnimations()
-    Dim i As Long
-    If Not mAnimations Is Nothing Then
-        For i = mAnimations.count To 1 Step -1
-            Call RetireAnimation(i, vaCancelled)
-        Next i
-    End If
+    If mScheduler Is Nothing Then Exit Sub
+    Call mScheduler.StopAllAnimations
     Call UpdateFrameTimer
 End Sub
 
-' A snapshot prevents event handlers from modifying the collection being
-' dispatched. New results stay queued for a subsequent timer event.
-Private Sub DispatchAnimationNotifications()
-    Dim batch As Collection, animation As cVisualAnimation
-    If NotificationCount() = 0 Then Exit Sub
-    Set batch = mAnimationNotifications
-    Set mAnimationNotifications = New Collection
-    For Each animation In batch
-        If mSchedulerReady Then
-            Call animation.DeliverFinished
-        Else
-            Call animation.DiscardNotification(vaShutdown)
-        End If
-    Next animation
-End Sub
-
-' No application callbacks during native teardown or a failed frame.
-Private Sub DiscardAnimations(ByVal outcome As VisualAnimationResult)
-    Dim animation As cVisualAnimation
-    If Not mAnimations Is Nothing Then
-        For Each animation In mAnimations
-            Call animation.DiscardNotification(outcome)
-        Next animation
-    End If
-    If Not mAnimationNotifications Is Nothing Then
-        For Each animation In mAnimationNotifications
-            Call animation.DiscardNotification(outcome)
-        Next animation
-    End If
-    Set mAnimations = Nothing
-    Set mAnimationNotifications = Nothing
+' Release application-owned event references after scheduler shutdown/failure.
+Private Sub ClearDemoAnimationReferences()
     Set mDemoPuffScale = Nothing
     Set mDemoPuffFade = Nothing
     Set mDemoWatch = Nothing
@@ -1058,80 +953,37 @@ End Sub
 ' Called before a branch is removed or manually dragged.
 Public Sub CancelAnimationForVisual(ByVal visual As IVisual, _
                                     Optional ByVal outcome As VisualAnimationResult = vaCancelled)
-    Dim animation As cVisualAnimation
-    Dim current As IVisual
-    Dim i As Long
-
-    If visual Is Nothing Then Exit Sub
-    If outcome <> vaCancelled And outcome <> vaDetached Then Err.Raise 5, "CancelAnimationForVisual", "Invalid cancellation outcome"
-    If mAnimations Is Nothing Then Exit Sub
-    For i = mAnimations.count To 1 Step -1
-        Set animation = mAnimations(i)
-        Set current = animation.Target
-        Do While Not current Is Nothing
-            If current Is visual Then
-                Call RetireAnimation(i, outcome)
-                Exit Do
-            End If
-            Set current = current.parent
-        Loop
-    Next i
+    If mScheduler Is Nothing Then Exit Sub
+    Call mScheduler.CancelAnimationForVisual(visual, outcome)
     Call UpdateFrameTimer
 End Sub
 
-Private Sub AdvanceVisualAnimations()
-    Dim animation As cVisualAnimation
-    Dim Target As IVisual
-    Dim counter As Currency
-    Dim i As Long
-
-    If AnimationCount() = 0 Then Exit Sub
-    If QueryPerformanceCounter(counter) = 0 Then
-        Err.Raise vbObjectError + 2062, "AdvanceVisualAnimations", "Performance counter unavailable"
-    End If
-
-    ' All tracks use the same counter sample for this frame. Walk backwards
-    ' so completed or detached tracks can be removed without skipping any.
-    For i = mAnimations.count To 1 Step -1
-        Set animation = mAnimations(i)
-        Set Target = animation.Target
-        If Not IsAttachedVisual(Target) Then
-            Call RetireAnimation(i, vaDetached)
-        ElseIf animation.Advance(counter, mAnimationFrequency, mFramePending) Then
-            Call RetireAnimation(i, vaCompleted)
-        End If
-    Next i
-End Sub
-
 Private Sub tmrWidgetFrame_Timer()
-    If Not mSchedulerReady Or mFrameBusy Then Exit Sub
+    Dim scheduler As cWidgetScheduler
+    If mScheduler Is Nothing Or mFrameBusy Then Exit Sub
+    Set scheduler = mScheduler
+    If Not scheduler.Ready Then Exit Sub
     On Error GoTo Frame_Error
     mFrameBusy = True
 
-    Call AdvanceVisualAnimations
-
-    If mFramePending Then
-        ' Clear the flag before rendering so a new request is not lost.
-        mFramePending = False
+    Call scheduler.AdvanceVisualAnimations
+    If scheduler.ConsumeRefresh Then
         Call RedrawWidgets(True)
         mScheduledFrames = mScheduledFrames + 1#
     End If
 
-    ' The final property values have been applied and any dirty frame presented.
-    ' Application callbacks may now add/cancel tracks or remove visuals safely.
-    Call DispatchAnimationNotifications
-
+    ' Keep a local scheduler reference: a Finished handler may unload this host.
+    Call scheduler.DispatchAnimationNotifications
     mFrameBusy = False
-    If mSchedulerReady Then Call UpdateFrameTimer
+    If Not mScheduler Is Nothing Then Call UpdateFrameTimer
     Exit Sub
 
 Frame_Error:
-    ' Do not open a modal error dialog from a scheduled frame.
     Debug.Print "Widget frame: " & Err.Number & " - " & Err.Description
-    Call DiscardAnimations(vaFailed)
-    mFramePending = False
+    Call scheduler.AbortFrame
+    Call ClearDemoAnimationReferences
     mFrameBusy = False
-    tmrWidgetFrame.Enabled = False
+    If Not mScheduler Is Nothing Then Call UpdateFrameTimer
 End Sub
 
 ' Diagnostics: use the existing demo Canvas and no additional images.
@@ -1142,11 +994,15 @@ Public Sub AnimateDemoCanvas(ByVal destinationX As Long, _
 End Sub
 
 Public Sub PrintFrameScheduler()
+    If mScheduler Is Nothing Then
+        Debug.Print "Scheduler not initialised"
+        Exit Sub
+    End If
     Debug.Print "Timer enabled: "; tmrWidgetFrame.Enabled; _
-                "  Pending: "; mFramePending; _
-                "  Animating: "; (AnimationCount() > 0); _
-                "  Active tracks: "; AnimationCount(); _
-                "  Pending results: "; NotificationCount(); _
+                "  Pending: "; mScheduler.FramePending; _
+                "  Animating: "; (mScheduler.AnimationCount() > 0); _
+                "  Active tracks: "; mScheduler.AnimationCount(); _
+                "  Pending results: "; mScheduler.NotificationCount(); _
                 "  Scheduled redraws: "; mScheduledFrames
     If Not mDemoCanvas Is Nothing Then Debug.Print "Demo Left: "; mDemoCanvas.Left
 End Sub
@@ -1314,37 +1170,62 @@ Public Sub PrintCanvasLookup(ByVal thisName As String)
 End Sub
 
 
-Public Sub TestIndependentEngine()
-
-    Dim otherEngine As cWidgetEngine
+' Stage 8E2: deterministic scheduler test, independent of the visible scene.
+' No native timer, drawing surface, new bitmap, or busy-wait is involved.
+Public Sub TestIndependentScheduler()
+    Dim engine As cWidgetEngine, scheduler As cWidgetScheduler
     Dim canvas As clsWidgetCanvas
-    Dim img As cImageGDIP
+    Dim first As cVisualAnimation, second As cVisualAnimation, noOp As cVisualAnimation
+    Dim consumed As Boolean
+    Dim errNumber As Long, errDescription As String
+    On Error GoTo Test_Error
+    Set engine = New cWidgetEngine
+    Call engine.Initialise(thisImageList, "Scheduler test root", 300, 300)
+    Set canvas = engine.CreateCanvas(engine.Root, "Scheduler test canvas", 100, 0, 80, 80)
+    Set scheduler = New cWidgetScheduler
+    Call scheduler.Initialise(engine)
+    If Not (Not scheduler.HasWork) Then Err.Raise 5, , "Initial idle state"
+    Call scheduler.RequestWidgetRefresh
+    Call scheduler.RequestWidgetRefresh
+    consumed = scheduler.ConsumeRefresh
+    If Not (consumed) Then Err.Raise 5, , "Coalesced refresh not consumed"
+    consumed = scheduler.ConsumeRefresh
+    If Not (Not consumed) Then Err.Raise 5, , "Unexpected second refresh"
 
-    Set otherEngine = New cWidgetEngine
-
-    Call otherEngine.Initialise( _
-        thisImageList, "Second root", 300, 300)
-
-    Set canvas = otherEngine.CreateCanvas( _
-        otherEngine.Root, "Independent widget", _
-        0, 0, 120, 120)
-
-    Set img = otherEngine.CreateImage( _
-        canvas, "tardis", _
-        0, 0, 120, 120, "Independent TARDIS")
-
-    Debug.Print otherEngine.Root.ChildCount
-    Debug.Print canvas.ChildCount
-    Debug.Print otherEngine.IsAttachedVisual(img)
-
-    Call otherEngine.Shutdown
-
-    Debug.Print otherEngine.IsAttachedVisual(img)
-    Debug.Print img.bitmap
-
-    Set img = Nothing
-    Set canvas = Nothing
-    Set otherEngine = Nothing
-
+    Set first = scheduler.StartVisualAnimation(canvas, vaLeft, 200, 2000)
+    Set second = scheduler.StartVisualAnimation(canvas, vaLeft, 300, 2000)
+    If Not (first.Result = vaReplaced) Then Err.Raise 5, , "Old track not replaced"
+    If Not (scheduler.AnimationCount = 1) Then Err.Raise 5, , "Replacement track count"
+    Call scheduler.CancelAnimation(second)
+    If Not (second.Result = vaCancelled) Then Err.Raise 5, , "Cancellation result"
+    Set noOp = scheduler.StartVisualAnimation(canvas, vaLeft, 100, 2000)
+    If Not (noOp.Result = vaCompleted) Then Err.Raise 5, , "No-op result"
+    If Not (scheduler.AnimationCount = 0) Then Err.Raise 5, , "Unexpected running track"
+    If Not (scheduler.NotificationCount = 3) Then Err.Raise 5, , "Notification count"
+    If Not (scheduler.HasWork) Then Err.Raise 5, , "Pending results must keep scheduler awake"
+    Call scheduler.DispatchAnimationNotifications
+    If Not (Not scheduler.HasWork) Then Err.Raise 5, , "Scheduler not idle after dispatch"
+    If Not ((first.target Is Nothing)) Then Err.Raise 5, , "Replaced target not released"
+    If Not ((second.target Is Nothing)) Then Err.Raise 5, , "Cancelled target not released"
+    If Not ((noOp.target Is Nothing)) Then Err.Raise 5, , "Completed target not released"
+    ' Failure recovery and shutdown must release live targets too.
+    Set first = scheduler.StartVisualAnimation(canvas, vaLeft, 200, 2000)
+    Call scheduler.AbortFrame
+    If first.Result <> vaFailed Then Err.Raise 5, , "Failure result"
+    If Not (first.target Is Nothing) Then Err.Raise 5, , "Failed target not released"
+    If scheduler.HasWork Then Err.Raise 5, , "Unexpected work after failure"
+    Set second = scheduler.StartVisualAnimation(canvas, vaLeft, 300, 2000)
+    Call scheduler.Shutdown
+    If second.Result <> vaShutdown Then Err.Raise 5, , "Shutdown result"
+    If Not (second.target Is Nothing) Then Err.Raise 5, , "Shutdown target not released"
+    If scheduler.HasWork Or scheduler.Ready Then Err.Raise 5, , "Scheduler not shut down"
+    Call engine.Shutdown
+    Debug.Print "Independent scheduler: all checks passed"
+    Exit Sub
+Test_Error:
+    errNumber = Err.Number
+    errDescription = Err.Description
+    If Not scheduler Is Nothing Then Call scheduler.Shutdown
+    If Not engine Is Nothing Then Call engine.Shutdown
+    Err.Raise errNumber, "TestIndependentScheduler", errDescription
 End Sub
-
