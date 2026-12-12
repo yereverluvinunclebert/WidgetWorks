@@ -29,6 +29,7 @@ Private m_Tooltip As String
 Private m_Locked As Long
 Private m_Draggable As Boolean
 Private m_Children As Collection
+Public Event RefreshRequested()
 Public Event MouseDown(Button As Integer, Shift As Integer, x As Single, y As Single)
 Public Event MouseMove(Button As Integer, Shift As Integer, x As Single, y As Single)
 Public Event MouseUp(Button As Integer, Shift As Integer, x As Single, y As Single)
@@ -279,8 +280,17 @@ Public Function GetChild(ByVal index As Long) As IVisual
     Set GetChild = m_Children(index)
 End Function
 Public Function Refresh() As String
-    Call RedrawWidgets
+    If Parent Is Nothing Then
+        Call NotifyRefresh
+    Else
+        Call m_Base.RequestRefresh
+    End If
 End Function
+
+' Raised only on the root Canvas. The host chooses when to present.
+Friend Sub NotifyRefresh()
+    RaiseEvent RefreshRequested
+End Sub
 Public Sub Render(ByVal gpGraphics As Long)
     If Not EffectiveVisible Then Exit Sub
     If EffectiveOpacity = 0 Then Exit Sub

@@ -62,8 +62,6 @@ Public Type POINTAPI
     y As Long
 End Type
 
-Public windowSize As POINTAPI
-Public apiPoint As POINTAPI
 
 ' functions from user32 to capture keydown on a user control to move a form with no visible title bar
 Public Declare Function ReleaseCapture Lib "user32" () As Long
@@ -109,18 +107,13 @@ Public Declare Function CreateDIBSection Lib "gdi32.dll" (ByVal hdc As Long, pBi
 
 
 ' vars for the functions above to transfer an image from Cairo (in this case) to the Windows desktop or a window
-Public dcMemory As Long
-Public hBmpMemory As Long
 Public thisHDC As Long
-Public hOldBmp As Long
 Public dataPtrPixelBuffer As Long
 
 Public cr As Long
 Public surfImg As Long
 Public surfPng As Long
 
-Public bmpInfo As BITMAPINFO
-Public funcBlend32bpp As BLENDFUNCTION
 
 Public Type BITMAPINFOHEADER
     biSize As Long
@@ -208,7 +201,6 @@ Public Declare Function GdiplusShutdown Lib "gdiplus" (ByVal Token As Long) As L
 
 Public Declare Function SetWindowPos Lib "user32.dll" (ByVal hwnd As Long, ByVal hWndInsertAfter As Long, ByVal x As Long, ByVal y As Long, ByVal CX As Long, ByVal CY As Long, ByVal wFlags As Long) As Long
 
-Public gpSceneGraphics As Long
 Public windowLngReturn As Long
 
 Public Type BitmapData

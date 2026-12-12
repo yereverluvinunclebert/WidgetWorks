@@ -17,231 +17,67 @@ Public Declare Function CallWindowProc Lib "user32" Alias "CallWindowProcA" _
 
 Public Const GWL_WNDPROC = -4
 
-Private Const WM_MOUSEMOVE = &H200
-Private Const WM_LBUTTONDOWN = &H201
-Private Const WM_LBUTTONUP = &H202
-Private Const WM_CANCELMODE = &H1F
-Private Const WM_CAPTURECHANGED = &H215
-Private Const MK_LBUTTON = &H1
-Private Const MK_RBUTTON = &H2
-Private Const MK_SHIFT = &H4
-Private Const MK_CONTROL = &H8
-Private Const MK_MBUTTON = &H10
 
-Private Declare Function GetCapture Lib "user32" () As Long
+Private Declare Function IsWindow Lib "user32" (ByVal hwnd As Long) As Long
+Private mInput As cWidgetInput
+Private mHookHwnd As Long
+Private mPreviousProc As Long
+Private mHookProc As Long
 
-Public gPrevWndProc As Long
-Public gFormHwnd As Long
-
-Public gActiveVisual As IVisual
-
-' Drag state is separate from ordinary image mouse capture.
-Private mDragCanvas As clsWidgetCanvas
-Private mDragOffsetX As Double
-Private mDragOffsetY As Double
-
-' The nearest opted-in Canvas is the drag target. A locked target
-' does not fall through to an outer Canvas. Never drag the root.
-Private Function FindDragCanvas(ByVal visual As IVisual) As clsWidgetCanvas
-    Dim ancestor As IVisual
-    Dim canvas As clsWidgetCanvas
-    Set ancestor = visual.Parent
-    Do While Not ancestor Is Nothing
-        If TypeOf ancestor Is clsWidgetCanvas Then
-            Set canvas = ancestor
-            If canvas Is Root Then Exit Function
-            If canvas.Draggable Then
-                If canvas.Locked = 0 Then Set FindDragCanvas = canvas
-                Exit Function
-            End If
-        End If
-        Set ancestor = ancestor.Parent
-    Loop
+Private Function ProcAddress(ByVal address As Long) As Long
+    ProcAddress = address
 End Function
 
-' Map the host mouse position into the drag target's parent coordinate space.
-' The target's Left and Top are expressed in that same space.
-Private Sub DragParentPoint(ByVal canvas As clsWidgetCanvas, _
-                            ByVal x As Long, ByVal y As Long, _
-                            ByRef px As Double, ByRef py As Double)
-    Dim parent As IVisual
-    px = CDbl(x)
-    py = CDbl(y)
-    Set parent = canvas.Parent
-    If Not parent Is Nothing Then Call parent.HostToLocal(px, py)
+' One active native subclass at a time in this demonstration bridge.
+Public Sub AttachWidgetInput(ByVal inputHost As cWidgetInput)
+    Dim hwnd As Long, previous As Long, callback As Long
+    If Not mInput Is Nothing Then Err.Raise 5, "AttachWidgetInput", "Native input already attached"
+    If inputHost Is Nothing Then Err.Raise 5, "AttachWidgetInput", "Input controller required"
+    hwnd = inputHost.WindowHandle
+    If hwnd = 0 Then Err.Raise 5, "AttachWidgetInput", "Input not initialised"
+    If IsWindow(hwnd) = 0 Then Err.Raise 5, "AttachWidgetInput", "Invalid window"
+    callback = ProcAddress(AddressOf SubclassProc)
+    previous = SetWindowLong(hwnd, GWL_WNDPROC, callback)
+    If previous = 0 Then Err.Raise 5, "AttachWidgetInput", "SetWindowLong failed: " & Err.LastDllError
+    mHookHwnd = hwnd
+    mPreviousProc = previous
+    mHookProc = GetWindowLong(hwnd, GWL_WNDPROC)
+    If mHookProc = 0 Then mHookProc = callback
+    Set mInput = inputHost
 End Sub
 
-Private Sub BeginCanvasDrag(ByVal x As Long, ByVal y As Long)
-    Dim px As Double, py As Double
-    Call DragParentPoint(mDragCanvas, x, y, px, py)
-    mDragOffsetX = px - mDragCanvas.Left
-    mDragOffsetY = py - mDragCanvas.Top
-End Sub
-
-Private Sub ClearDragState()
-    Set mDragCanvas = Nothing
-    mDragOffsetX = 0
-    mDragOffsetY = 0
-End Sub
-
-Private Sub UpdateCanvasDrag(ByVal x As Long, ByVal y As Long)
-    Dim px As Double, py As Double
-    Dim newX As Long, newY As Long
-
-    If mDragCanvas Is Nothing Then Exit Sub
-    If Not mDragCanvas.Draggable Or mDragCanvas.Locked <> 0 Or _
-       Not mDragCanvas.EffectiveVisible Or Not mDragCanvas.EffectiveEnabled Or _
-       mDragCanvas.EffectiveOpacity = 0 Then
-        Call CancelVisualCapture(gFormHwnd)
-        Exit Sub
+Public Sub DetachWidgetInput(ByVal inputHost As cWidgetInput)
+    If mInput Is Nothing Then Exit Sub
+    If Not mInput Is inputHost Then Err.Raise 5, "DetachWidgetInput", "Wrong input controller"
+    If IsWindow(mHookHwnd) <> 0 Then
+        ' Do not silently overwrite another subclass installed after ours.
+        If GetWindowLong(mHookHwnd, GWL_WNDPROC) <> mHookProc Then Err.Raise 5, "DetachWidgetInput", "Another subclass is above this hook"
+        If SetWindowLong(mHookHwnd, GWL_WNDPROC, mPreviousProc) = 0 Then Err.Raise 5, "DetachWidgetInput", "Could not restore window procedure"
     End If
-
-    ' Preserve the grab offset in parent-local coordinates, even if the
-    ' parent is rotated. Round only when assigning the Long properties.
-    Call DragParentPoint(mDragCanvas, x, y, px, py)
-    newX = CLng(px - mDragOffsetX)
-    newY = CLng(py - mDragOffsetY)
-
-    If newX = mDragCanvas.Left And newY = mDragCanvas.Top Then Exit Sub
-    mDragCanvas.Left = newX
-    mDragCanvas.Top = newY
-    Call fullScreenForm.RequestWidgetRefresh
+    Set mInput = Nothing
+    mHookHwnd = 0
+    mPreviousProc = 0
+    mHookProc = 0
 End Sub
 
-' Release only capture belonging to our window. Clear the reference first,
-' because ReleaseCapture can synchronously send WM_CAPTURECHANGED.
-Public Sub CancelVisualCapture(ByVal hwnd As Long)
-    Set gActiveVisual = Nothing
-    Call ClearDragState
-    If GetCapture() = hwnd Then Call ReleaseCapture
-End Sub
-
-' Return True if candidate is the target itself or a descendant.
-Private Function IsWithinVisual(ByVal candidate As IVisual, _
-                                ByVal target As IVisual) As Boolean
-    Do While Not candidate Is Nothing
-        If candidate Is target Then
-            IsWithinVisual = True
-            Exit Function
-        End If
-        Set candidate = candidate.Parent
-    Loop
-End Function
-
-Public Sub CancelCaptureForVisual(ByVal target As IVisual)
-    Dim dragVisual As IVisual
-    Set dragVisual = mDragCanvas
-
-    If IsWithinVisual(gActiveVisual, target) Or _
-       IsWithinVisual(dragVisual, target) Then
-        Call CancelVisualCapture(gFormHwnd)
-    End If
-End Sub
-
-'---------------------------------------------------------------------------------------
-' Procedure : SubclassProc
-' Author    : beededea
-' Purpose   : Dispatch host-client mouse coordinates through the visual hierarchy.
-'---------------------------------------------------------------------------------------
+' AddressOf requires a standard-module callback in VB6. Keep the callback thin.
 Public Function SubclassProc(ByVal hwnd As Long, ByVal Msg As Long, _
     ByVal wParam As Long, ByVal lParam As Long) As Long
-
-    Dim x As Long, y As Long
-    Dim button As Integer, shift As Integer
-    Dim visual As IVisual
-    Dim prevProc As Long
-
-    prevProc = gPrevWndProc
-    On Error GoTo SubclassProc_Error
-
-    Select Case Msg
-        Case WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP
-            ' LPARAM contains two signed 16-bit client coordinates.
-            x = lParam And &HFFFF&
-            If x >= &H8000& Then x = x - &H10000
-            y = (lParam And &H7FFF0000) \ &H10000
-            If lParam < 0 Then y = y - &H8000&
-
-            If (wParam And MK_LBUTTON) <> 0 Then button = button Or 1
-            If (wParam And MK_RBUTTON) <> 0 Then button = button Or 2
-            If (wParam And MK_MBUTTON) <> 0 Then button = button Or 4
-            If (wParam And MK_SHIFT) <> 0 Then shift = shift Or 1
-            If (wParam And MK_CONTROL) <> 0 Then shift = shift Or 2
-
-            Select Case Msg
-                Case WM_LBUTTONDOWN
-                    If Not mDragCanvas Is Nothing Or Not gActiveVisual Is Nothing Then Call CancelVisualCapture(hwnd)
-                    If Not Root Is Nothing Then Set visual = Root.HitTest(x, y)
-                    If Not visual Is Nothing Then
-                        If (shift And 1) <> 0 Then
-                            Set mDragCanvas = FindDragCanvas(visual)
-                            If Not mDragCanvas Is Nothing Then
-                                ' Manual dragging takes precedence over animation of this branch.
-                                Call fullScreenForm.CancelAnimationForVisual(mDragCanvas)
-                                Call BeginCanvasDrag(x, y)
-                                Call SetCapture(hwnd)
-                                If GetCapture() <> hwnd Then Call ClearDragState
-                                GoTo ForwardMessage
-                            End If
-                        End If
-                        Set gActiveVisual = visual
-                        Call SetCapture(hwnd)
-                        If GetCapture() <> hwnd Then Set gActiveVisual = Nothing
-                        button = 1
-                        Call visual.MouseDown(button, shift, x, y)
-                    End If
-
-                Case WM_MOUSEMOVE
-                    If Not mDragCanvas Is Nothing Then
-                        If (button And 1) <> 0 And GetCapture() = hwnd Then
-                            Call UpdateCanvasDrag(x, y)
-                        Else
-                            Call CancelVisualCapture(hwnd)
-                        End If
-                        GoTo ForwardMessage
-                    End If
-                    ' During capture, send movement to the original pressed visual.
-                    If Not gActiveVisual Is Nothing Then
-                        Set visual = gActiveVisual
-                    ElseIf Not Root Is Nothing Then
-                        Set visual = Root.HitTest(x, y)
-                    End If
-                    If Not visual Is Nothing Then Call visual.MouseMove(button, shift, x, y)
-
-                Case WM_LBUTTONUP
-                    If Not mDragCanvas Is Nothing Then
-                        Call UpdateCanvasDrag(x, y)
-                        Call CancelVisualCapture(hwnd)
-                        GoTo ForwardMessage
-                    End If
-                    ' MouseUp does not depend upon another successful hit test.
-                    Set visual = gActiveVisual
-                    If Not visual Is Nothing Then
-                        Call CancelVisualCapture(hwnd)
-                        button = 1
-                        Call visual.MouseUp(button, shift, x, y)
-                    End If
-            End Select
-
-        Case WM_CAPTURECHANGED
-            ' Another window took capture. Do not reacquire it here.
-            Set gActiveVisual = Nothing
-            Call ClearDragState
-
-        Case WM_CANCELMODE
-            Call CancelVisualCapture(hwnd)
-    End Select
-
+    Dim inputHost As cWidgetInput
+    Dim previous As Long
+    previous = mPreviousProc
+    Set inputHost = mInput
+    On Error GoTo Callback_Error
+    If hwnd = mHookHwnd Then
+        If Not inputHost Is Nothing Then Call inputHost.ProcessMessage(Msg, wParam, lParam)
+    End If
 ForwardMessage:
     On Error GoTo 0
-    If prevProc <> 0 Then
-        SubclassProc = CallWindowProc(prevProc, hwnd, Msg, wParam, lParam)
+    If previous <> 0 And IsWindow(hwnd) <> 0 Then
+        SubclassProc = CallWindowProc(previous, hwnd, Msg, wParam, lParam)
     End If
     Exit Function
-
-SubclassProc_Error:
-    ' Avoid displaying a modal dialog inside the window procedure.
-    Debug.Print "SubclassProc: " & Err.Number & " - " & Err.Description
-    Call CancelVisualCapture(hwnd)
+Callback_Error:
+    Debug.Print "SubclassProc: "; Err.Number; Err.Description
     Resume ForwardMessage
 End Function

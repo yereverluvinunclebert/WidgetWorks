@@ -10,7 +10,6 @@ Attribute VB_Name = "modMain"
 
 Option Explicit
 
-Public Root As clsWidgetCanvas
 
 ' Stage 8D2: supported animation properties and easing curves.
 Public Enum VisualAnimationProperty
@@ -179,22 +178,9 @@ Public Sub setWindowCharacteristics(ByVal rDzOrderMode As String, ByVal thisOpac
         SetWindowPos fullScreenForm.hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOSIZE
     End If
     
-    ' point structure that specifies the location of the layer updated in UpdateLayeredWindow
-    apiPoint.x = 0
-    apiPoint.y = 0
-    
-    ' point structure that specifies the size of the window in pixels
-    windowSize.x = screenWidthPixels ' .59 DAEB 26/04/2021 frmMain.frm changed to use pixels alone, removed all unnecessary twip conversion
-    windowSize.y = screenHeightPixels  ' .59 DAEB 26/04/2021 frmMain.frm changed to use pixels alone, removed all unnecessary twip conversion
-    
-    ' blending characteristics for opacity
-    funcBlend32bpp.AlphaFormat = AC_SRC_ALPHA
-    funcBlend32bpp.BlendFlags = 0
-    funcBlend32bpp.BlendOp = AC_SRC_OVER
-  
-    ' set the opacity of the whole dock, used to display solidly and for instant autohide
-    funcBlend32bpp.SourceConstantAlpha = 255 * Val(thisOpacity) / 100 ' this calc can be done elsewhere and we just use a passed var
-    
+    ' Preserve whole-window opacity for the application host.
+    fullScreenForm.WindowOpacity = CByte(255 * Val(thisOpacity) / 100)
+
    On Error GoTo 0
    Exit Sub
 
@@ -203,72 +189,7 @@ setWindowCharacteristics_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure setWindowCharacteristics of module mdlMain.bas"
 End Sub
 
-'---------------------------------------------------------------------------------------
-' Procedure : createGDIStructures
-' Author    : beededea
-' Date      : 05/11/2025
-' Purpose   : sets bmpInfo object to create a bitmap of the whole screen size and get a handle to the Device Context
-'---------------------------------------------------------------------------------------
-'
-Public Sub createGDIStructures()
 
-    ' sets the bmpInfo object containing data to create a bitmap the whole screen size
-    ' used later when creating DIB section of the correct size, width &c
-    
-    On Error GoTo createGDIStructures_Error
-
-    ' Set the bitmap characteristics for use in SetDIBits later
-    bmpInfo.bmpHeader.biSize = Len(bmpInfo.bmpHeader)
-    bmpInfo.bmpHeader.biBitCount = 32
-    bmpInfo.bmpHeader.biHeight = fullScreenForm.ScaleHeight
-    bmpInfo.bmpHeader.biWidth = screenWidthPixels
-    bmpInfo.bmpHeader.biPlanes = 1
-    bmpInfo.bmpHeader.biSizeImage = bmpInfo.bmpHeader.biWidth * bmpInfo.bmpHeader.biHeight * (bmpInfo.bmpHeader.biBitCount / 8)
-    
-    ' A device context is a generalized rendering abstraction. It serves as a proxy between your rendering code and the output device.
-    ' It allows you to use the same rendering code regardless of the destination; the low-level details are handled for you,
-    ' dependant on the output device, including clipping, scaling, and viewport translation.
-    
-    ' A handle to the Device Context (HDC) is obtained before output is written and then released after elements have been written.
-    dcMemory = CreateCompatibleDC(thisHDC)
-
-    On Error GoTo 0
-    Exit Sub
-
-createGDIStructures_Error:
-
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure createGDIStructures of Form frmMain"
-
-End Sub
-
-'---------------------------------------------------------------------------------------
-' Procedure : createNewGDIPBitmap
-' Author    : beededea
-' Date      : 05/11/2025
-' Purpose   : Create a gdi bitmap with width and height of what we are going to draw into it. This is the entire drawing area for everything,
-'             creating a bitmap in memory that our VB6/GDI application writes to directly. Called each animation interval.
-'---------------------------------------------------------------------------------------
-'
-Public Sub createNewGDIPBitmap()
-    Dim status As Long
-
-    ' The scene surface is allocated once, then reused by RedrawWidgets.
-    If gpSceneGraphics <> 0 Then Exit Sub
-    If dcMemory = 0 Then Err.Raise vbObjectError + 2031, , "No memory DC"
-    If hBmpMemory <> 0 Then Err.Raise vbObjectError + 2032, , "Drawing surface already partially allocated"
-
-    hBmpMemory = CreateDIBSection(dcMemory, bmpInfo, DIB_RGB_COLORS, ByVal 0, 0, 0)
-    If hBmpMemory = 0 Then Err.Raise vbObjectError + 2033, , "CreateDIBSection failed"
-
-    hOldBmp = SelectObject(dcMemory, hBmpMemory)
-    If hOldBmp = 0 Or hOldBmp = -1 Then
-        hOldBmp = 0
-        Err.Raise vbObjectError + 2034, , "SelectObject failed"
-    End If
-
-    status = GdipCreateFromHDC(dcMemory, gpSceneGraphics)
-    If status <> 0 Then Err.Raise vbObjectError + 2035, , "GdipCreateFromHDC: " & status
-End Sub
 
 
 
@@ -314,45 +235,6 @@ End Function
 
 
 
-'---------------------------------------------------------------------------------------
-' Procedure : updateScreenUsingGDIPBitmap
-' Author    : beededea
-' Date      : 05/11/2025
-' Purpose   : Calls UpdateLayeredWindow with previously created GDI bitmap
-'---------------------------------------------------------------------------------------
-'
-Public Sub updateScreenUsingGDIPBitmap(Optional ByVal raiseOnError As Boolean = False)
-    Dim lastError As Long
-    
-    On Error GoTo updateScreenUsingGDIPBitmap_Error
-
-    ' Using UpdateLayeredWindow it is handled by the Windows compositor, which can take advantage of hardware acceleration for blending and movement.
-
-    ' the third parameter to UpdateLayeredWindow is a pointer to a structure that specifies the new screen position of the layered window.
-    ' If the current position is not changing, pptDst can be NULL. It is null.
-            
-    'Update the specified window handle (hwnd) with a handle to our bitmap (dc) passing all the required characteristics
-    If UpdateLayeredWindow(hVBFormHwnd, thisHDC, ByVal 0&, windowSize, dcMemory, apiPoint, 0, VarPtr(funcBlend32bpp), ULW_ALPHA) = 0 Then
-        lastError = Err.LastDllError
-        Err.Raise vbObjectError + 2063, "updateScreenUsingGDIPBitmap", "UpdateLayeredWindow failed: " & lastError
-    End If
-
-    ' releases memory for GDI handles
-    'Call SelectObject(dcMemory, hOldBmp)
-'    ' the existing bitmap deleted
-    'Call DeleteObject(hBmpMemory) '
-    'DeleteDC dcMemory
-    'ReleaseDC 0, thisHDC
-
-    On Error GoTo 0
-    Exit Sub
-
-updateScreenUsingGDIPBitmap_Error:
-    If raiseOnError Then Err.Raise Err.Number, Err.Source, Err.Description
-
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure updateScreenUsingGDIPBitmap of Form frmMain"
-
-End Sub
 
 '---------------------------------------------------------------------------------------
 ' Procedure : fTwipsPerPixelX
@@ -744,56 +626,10 @@ End Sub
 
 
 '---------------------------------------------------------------------------------------
-' Stage 5: redraw the complete visual tree on the existing drawing surface.
-' The host owns the Graphics object; children merely borrow it during rendering.
+' Stage 8E3: compatibility wrapper for the demonstration application.
 '---------------------------------------------------------------------------------------
 Public Sub RedrawWidgets(Optional ByVal raiseOnError As Boolean = False)
-    Dim status As Long
-    On Error GoTo RedrawWidgets_Error
-
-    If Root Is Nothing Then Exit Sub
-    If gpSceneGraphics = 0 Then Exit Sub
-
-    ' Transparent black, not an opaque background. Do not allocate a new DIB.
-    status = GdipGraphicsClear(gpSceneGraphics, 0&)
-    If status <> 0 Then Err.Raise vbObjectError + 2020, , "GdipGraphicsClear: " & status
-
-    Call Root.Render(gpSceneGraphics)
-
-    ' FlushIntentionSync = 1: complete GDI+ drawing before presenting the DIB.
-    status = GdipFlush(gpSceneGraphics, 1&)
-    If status <> 0 Then Err.Raise vbObjectError + 2021, , "GdipFlush: " & status
-    Call updateScreenUsingGDIPBitmap(raiseOnError)
-    Exit Sub
-
-RedrawWidgets_Error:
-    If raiseOnError Then Err.Raise Err.Number, Err.Source, Err.Description
-    MsgBox "Error " & Err.Number & " (" & Err.Description & ") in RedrawWidgets of modMain"
+    ' Legacy application convenience only. Engine classes never call this.
+    Call fullScreenForm.RedrawWidgets(raiseOnError)
 End Sub
 
-' Release in reverse dependency order. Never release the form-owned HDC.
-Public Sub ReleaseDrawingSurface()
-    Dim status As Long
-
-    If gpSceneGraphics <> 0 Then
-        status = GdipDeleteGraphics(gpSceneGraphics)
-        If status <> 0 Then Err.Raise vbObjectError + 2036, , "GdipDeleteGraphics: " & status
-        gpSceneGraphics = 0
-    End If
-
-    If dcMemory <> 0 And hOldBmp <> 0 Then
-        status = SelectObject(dcMemory, hOldBmp)
-        If status = 0 Or status = -1 Then Err.Raise vbObjectError + 2037, , "Restore original bitmap failed"
-        hOldBmp = 0
-    End If
-
-    If hBmpMemory <> 0 Then
-        If DeleteObject(hBmpMemory) = 0 Then Err.Raise vbObjectError + 2038, , "DeleteObject failed"
-        hBmpMemory = 0
-    End If
-
-    If dcMemory <> 0 Then
-        If DeleteDC(dcMemory) = 0 Then Err.Raise vbObjectError + 2039, , "DeleteDC failed"
-        dcMemory = 0
-    End If
-End Sub

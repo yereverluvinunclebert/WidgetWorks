@@ -485,7 +485,7 @@ End Property
 Public Function Refresh() As String
    On Error GoTo RefreshGet_Error
 
-    Call RedrawWidgets
+    Call m_Base.RequestRefresh
     
    On Error GoTo 0
    Exit Function

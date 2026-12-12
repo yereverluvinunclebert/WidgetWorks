@@ -225,3 +225,21 @@ Public Sub HostToLocal(ByRef px As Double, ByRef py As Double)
         py = m_RotationPointY + (-m_Sine * dx + m_Cosine * dy) / m_ScaleSize
     End If
 End Sub
+
+' Request presentation from this visual's own parent tree. Detached images do nothing.
+Friend Sub RequestRefresh()
+    Dim ancestor As IVisual, parent As IVisual
+    Dim canvas As clsWidgetCanvas
+    Set ancestor = m_Parent
+    Do While Not ancestor Is Nothing
+        Set parent = ancestor.Parent
+        If parent Is Nothing Then
+            If TypeOf ancestor Is clsWidgetCanvas Then
+                Set canvas = ancestor
+                Call canvas.NotifyRefresh
+            End If
+            Exit Sub
+        End If
+        Set ancestor = parent
+    Loop
+End Sub
