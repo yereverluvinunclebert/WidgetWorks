@@ -11,6 +11,8 @@ This program provides a replacement graphic for some of Olaf Schmidt's RichClien
     - dragging by mouse
     - animations, easeIn/out, fade &c
 
+The project will be an improvement over what Richclient provides with regard to PNG and other graphic capabilities but also documentation. The graphic functions will NOT be a drop-in replacement but will be self-explanatory and fully documented.
+
 This project uses non-VB6-traditional methods of painting PNGs to a transparent VB6 form using a wrapper around GDI+.
 This program runs using 32bit VB6 or 64bit TwinBasic. The original concept was designed and created by myself and then I used chatGPT in 'chat' mode to create the graphics framework, the heirarchy, animation, the scheduling, event handling and compositing.
 This work could not have been completed in a meaningful timescale without the help of ChatGPT. It would have taken me two years. Chat GPT did the same in two days.
