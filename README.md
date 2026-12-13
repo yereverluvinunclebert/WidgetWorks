@@ -12,7 +12,11 @@ This program provides a replacement graphic for some of Olaf Schmidt's RichClien
     - animations, easeIn/out, fade &c
 
 This project uses non-VB6-traditional methods of painting PNGs to a transparent VB6 form using a wrapper around GDI+.
-This program runs using 32bit VB6 or 64bit TwinBasic. 
+This program runs using 32bit VB6 or 64bit TwinBasic. The original concept was designed and created by myself and then I used chatGPT in 'chat' mode to create the graphics framework, the heirarchy, animation, the scheduling, event handling and compositing.
+This work could not have been completed in a meaningful timescale without the help of ChatGPT. It would have taken me two years. Chat GPT did the same in two days.
+
+Credit is due to Olaf Schmidt for implementing the same all using his own brain. Unfortunately, the closed source nature of his delivery made it untenable for use with 64bit applications so, sections like this have had to be re-invented.
+
 
 ![cogs](https://github.com/yereverluvinunclebert/SteamyDock/assets/2788342/ba617c24-0c77-4577-b211-47e1c05a4a5e)
 
