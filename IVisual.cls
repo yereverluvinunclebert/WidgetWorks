@@ -45,6 +45,13 @@ End Sub
 ' Render receives a borrowed GDI+ Graphics handle (not an HDC).
 Public Sub Render(ByVal gpGraphics As Long)
 End Sub
+' Stage 8E4: inheritedOpacity is the render-pass multiplier, not EffectiveOpacity.
+Public Sub RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
+End Sub
+' Host-space bounds of drawable content. False means no drawable content.
+Public Function GetRenderBounds(ByRef minX As Double, ByRef minY As Double, _
+                                ByRef maxX As Double, ByRef maxY As Double) As Boolean
+End Function
 Public Function HitTest(ByVal x As Long, ByVal y As Long) As IVisual
 End Function
 Public Sub MouseDown(Button As Integer, Shift As Integer, x As Long, y As Long)

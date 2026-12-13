@@ -179,7 +179,7 @@ Public Sub setWindowCharacteristics(ByVal rDzOrderMode As String, ByVal thisOpac
     End If
     
     ' Preserve whole-window opacity for the application host.
-    fullScreenForm.WindowOpacity = CByte(255 * Val(thisOpacity) / 100)
+    fullScreenForm.WindowOpacity = CLng(Val(thisOpacity))
 
    On Error GoTo 0
    Exit Sub

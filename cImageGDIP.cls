@@ -1176,17 +1176,40 @@ Private Function IVisual_GetAbsoluteY() As Long
 End Function
 
 Private Sub IVisual_Render(ByVal gpGraphics As Long)
+    Dim ancestor As IVisual
+    Dim inheritedOpacity As Double
+    inheritedOpacity = 1#
+    Set ancestor = m_Base.Parent
+    If Not ancestor Is Nothing Then inheritedOpacity = ancestor.EffectiveOpacity
+    Call IVisual_RenderWithOpacity(gpGraphics, inheritedOpacity)
+End Sub
+
+Private Sub IVisual_RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
+    Dim passOpacity As Double
+    Dim visual As IVisual
     If Not m_Base.EffectiveVisible Then Exit Sub
-    If m_Base.EffectiveOpacity <= 0 Then Exit Sub
+    passOpacity = inheritedOpacity * (CDbl(m_Base.Opacity) / 100#)
+    If passOpacity <= 0# Then Exit Sub
     If mBitmap = 0 Then Exit Sub
     If m_Base.Width <= 0 Or m_Base.Height <= 0 Then Exit Sub
     If mLocked Then Err.Raise vbObjectError + 2004, , "Cannot render a locked bitmap: " & mName
 
-    Dim visual As IVisual
     Set visual = Me
     Call DrawVisualBitmap(gpGraphics, mBitmap, visual, _
-                          m_Base.Width, m_Base.Height, m_Base.EffectiveOpacity)
+                          m_Base.Width, m_Base.Height, passOpacity)
 End Sub
+
+Private Function IVisual_GetRenderBounds(ByRef minX As Double, ByRef minY As Double, _
+                                        ByRef maxX As Double, ByRef maxY As Double) As Boolean
+    Dim visual As IVisual
+    If Not m_Base.EffectiveVisible Then Exit Function
+    If m_Base.EffectiveOpacity <= 0# Then Exit Function
+    If mBitmap = 0 Then Exit Function
+    If m_Base.Width <= 0 Or m_Base.Height <= 0 Then Exit Function
+    Set visual = Me
+    Call GetTransformedImageBounds(visual, m_Base.Width, m_Base.Height, minX, minY, maxX, maxY)
+    IVisual_GetRenderBounds = True
+End Function
 
 Private Function IVisual_HitTest(ByVal x As Long, ByVal y As Long) As IVisual
     ' Both the legacy and interface entry points now use host coordinates.

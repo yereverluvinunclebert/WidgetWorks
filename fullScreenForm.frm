@@ -14,7 +14,7 @@ Begin VB.Form fullScreenForm
    Begin VB.Timer tmrWidgetFrame 
       Enabled         =   0   'False
       Interval        =   16
-      Left            =   3510
+      Left            =   3540
       Top             =   2220
    End
    Begin VB.Label lblForm 
@@ -104,7 +104,7 @@ Private WithEvents mInput As cWidgetInput
 Attribute mInput.VB_VarHelpID = -1
 Private WithEvents mRoot As clsWidgetCanvas
 Attribute mRoot.VB_VarHelpID = -1
-Private mWindowOpacity As Byte
+Private mWindowOpacity As Long
 Private mEventHostCollection As Collection
 Private mGaugeCanvas As clsWidgetCanvas
 Private mDemoCanvas As clsWidgetCanvas
@@ -164,7 +164,7 @@ Public Sub vbFormSetup()
 
     hVBFormHwnd = fullScreenForm.hwnd
     thisHDC = fullScreenForm.hDC
-    mWindowOpacity = 255
+    mWindowOpacity = 100
     sWidgetOpacity = "100"
     sWidgetZOrder = "2"
     CanvasName = "Transparent Cairo"
@@ -222,13 +222,11 @@ Public Sub vbFormSetup()
     ' now we paint the image using Cairo, (unfinished) Cairo HAS to load from file as the process to get Cairo to load from a collection is rather tricky using VB6 (Cairo requires a callback as input)
     'Call drawAlphaPngCairo(GetDC(0&), hVBFormHwnd, App.Path & "\player.png", 50, 350)
     
-Call fullScreenForm.CreateDemoWidget
+    Call fullScreenForm.SetGaugeCompositeOpacity(True, 50)
+    
+Call fullScreenForm.RotateGauge(30)
 
-Call fullScreenForm.CreateNestedDemoWidget
-
-Call fullScreenForm.RotateDemoCanvas(30)
-
-Call fullScreenForm.ScaleDemoCanvas(0.75)
+Call fullScreenForm.ScaleGauge(0.75)
 
     On Error GoTo 0
     Exit Sub
@@ -1239,11 +1237,12 @@ Public Property Get root() As clsWidgetCanvas
     Set root = mRoot
 End Property
 
-Public Property Get WindowOpacity() As Byte
+Public Property Get WindowOpacity() As Long
     WindowOpacity = mWindowOpacity
 End Property
 
-Public Property Let WindowOpacity(ByVal Value As Byte)
+Public Property Let WindowOpacity(ByVal Value As Long)
+    If Value < 0 Or Value > 100 Then Err.Raise 5, "WindowOpacity", "Opacity must be 0 to 100"
     mWindowOpacity = Value
 End Property
 
@@ -1324,4 +1323,23 @@ Public Sub RequestDemoImageRefresh()
         Set img = child
         Call img.Refresh
     End If
+End Sub
+
+' Stage 8E4: switch between the two opacity mechanisms on the same gauge.
+Public Sub SetGaugeCompositeOpacity(ByVal Enabled As Boolean, Optional ByVal opacity As Long = 50)
+    If mGaugeCanvas Is Nothing Then Err.Raise 5, , "Gauge not created"
+    mGaugeCanvas.opacity = opacity
+    mGaugeCanvas.CompositeOpacity = Enabled
+    Call RedrawWidgets
+End Sub
+
+Public Sub SetDemoCompositeOpacity(ByVal Enabled As Boolean, Optional ByVal opacity As Long = 50)
+    If mDemoCanvas Is Nothing Then Err.Raise 5, , "Demo widget not created"
+    mDemoCanvas.opacity = opacity
+    mDemoCanvas.CompositeOpacity = Enabled
+    Call RedrawWidgets
+End Sub
+
+Public Sub TestCompositeOpacity()
+    Call TestCompositeOpacityPixels
 End Sub

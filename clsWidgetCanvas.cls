@@ -28,6 +28,7 @@ Private m_Name As String
 Private m_Tooltip As String
 Private m_Locked As Long
 Private m_Draggable As Boolean
+Private m_CompositeOpacity As Boolean
 Private m_Children As Collection
 Public Event RefreshRequested()
 Public Event MouseDown(Button As Integer, Shift As Integer, x As Single, y As Single)
@@ -85,6 +86,14 @@ End Property
 
 Public Property Let Enabled(ByVal Value As Boolean)
     m_Base.Enabled = Value
+End Property
+
+Public Property Get CompositeOpacity() As Boolean
+    CompositeOpacity = m_CompositeOpacity
+End Property
+
+Public Property Let CompositeOpacity(ByVal Value As Boolean)
+    m_CompositeOpacity = Value
 End Property
 
 Public Property Get Opacity() As Long
@@ -292,16 +301,75 @@ Friend Sub NotifyRefresh()
     RaiseEvent RefreshRequested
 End Sub
 Public Sub Render(ByVal gpGraphics As Long)
+    ' Direct rendering of an attached subtree keeps its inherited opacity.
+    Dim inheritedOpacity As Double
+    Dim ancestor As IVisual
+    inheritedOpacity = 1#
+    Set ancestor = Parent
+    If Not ancestor Is Nothing Then inheritedOpacity = ancestor.EffectiveOpacity
+    Call RenderWithOpacity(gpGraphics, inheritedOpacity)
+End Sub
+
+Private Sub RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
+    Dim passOpacity As Double
     If Not EffectiveVisible Then Exit Sub
-    If EffectiveOpacity = 0 Then Exit Sub
+    passOpacity = inheritedOpacity * (CDbl(Opacity) / 100#)
+    If passOpacity <= 0# Then Exit Sub
+
+    If m_CompositeOpacity And passOpacity < 1# Then
+        ' Treat this subtree as a single layer in its parent's render pass.
+        Call DrawCompositeCanvas(gpGraphics, Me, passOpacity)
+    Else
+        Call RenderChildren(gpGraphics, passOpacity)
+    End If
+End Sub
+
+' Used by the ordinary path and the isolated off-screen group path.
+Friend Sub RenderChildren(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
     Dim child As IVisual
     For Each child In m_Children
-        child.Render gpGraphics
-    Next
+        Call child.RenderWithOpacity(gpGraphics, inheritedOpacity)
+    Next child
 End Sub
+
 Private Sub IVisual_Render(ByVal gpGraphics As Long)
-    Render gpGraphics
+    Call Render(gpGraphics)
 End Sub
+
+Private Sub IVisual_RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
+    Call RenderWithOpacity(gpGraphics, inheritedOpacity)
+End Sub
+
+' Union of descendant rectangles in host coordinates. The nominal Canvas
+' Width and Height do not restrict this rectangle.
+Public Function GetRenderBounds(ByRef minX As Double, ByRef minY As Double, _
+                                ByRef maxX As Double, ByRef maxY As Double) As Boolean
+    Dim child As IVisual
+    Dim x0 As Double, y0 As Double, x1 As Double, y1 As Double
+    Dim found As Boolean
+    If Not EffectiveVisible Then Exit Function
+    If EffectiveOpacity <= 0# Then Exit Function
+    For Each child In m_Children
+        If child.GetRenderBounds(x0, y0, x1, y1) Then
+            If Not found Then
+                minX = x0: minY = y0: maxX = x1: maxY = y1
+                found = True
+            Else
+                If x0 < minX Then minX = x0
+                If y0 < minY Then minY = y0
+                If x1 > maxX Then maxX = x1
+                If y1 > maxY Then maxY = y1
+            End If
+        End If
+    Next child
+    GetRenderBounds = found
+End Function
+
+Private Function IVisual_GetRenderBounds(ByRef minX As Double, ByRef minY As Double, _
+                                        ByRef maxX As Double, ByRef maxY As Double) As Boolean
+    IVisual_GetRenderBounds = GetRenderBounds(minX, minY, maxX, maxY)
+End Function
+
 Public Function HitTest(ByVal x As Long, ByVal y As Long) As IVisual
     If Not EffectiveVisible Or Not EffectiveEnabled Then Exit Function
     If EffectiveOpacity = 0 Then Exit Function

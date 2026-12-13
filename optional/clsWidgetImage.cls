@@ -214,3 +214,13 @@ End Sub
 Private Sub IVisual_HostToLocal(ByRef px As Double, ByRef py As Double)
     Call m_Base.HostToLocal(px, py)
 End Sub
+
+' Compatibility only: this experimental class still has no drawing implementation.
+Private Sub IVisual_RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
+    If inheritedOpacity > 0# Then Call Render(gpGraphics)
+End Sub
+
+Private Function IVisual_GetRenderBounds(ByRef minX As Double, ByRef minY As Double, _
+                                        ByRef maxX As Double, ByRef maxY As Double) As Boolean
+    ' RenderSelf is a stub, so there is no drawable content.
+End Function

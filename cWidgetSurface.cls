@@ -58,6 +58,8 @@ Public Sub Initialise(ByVal imageList As cGdipImageList, _
     End If
     status = GdipCreateFromHDC(mDC, mGraphics)
     If status <> 0 Then Err.Raise vbObjectError + 2035, , "GdipCreateFromHDC: " & status
+    status = GdipSetPageUnit(mGraphics, 2&) ' UnitPixel
+    If status <> 0 Then Err.Raise vbObjectError + 2035, , "GdipSetPageUnit: " & status
     mReady = True
     Exit Sub
 Allocate_Error:
@@ -86,14 +88,15 @@ End Sub
 ' Present the completed DIB. The HWND and destination DC are borrowed.
 ' The host is responsible for WS_EX_LAYERED and window positioning.
 Public Sub Present(ByVal hwnd As Long, ByVal destinationDC As Long, _
-                   Optional ByVal opacity As Byte = 255)
+                   Optional ByVal opacity As Long = 100)
     Dim origin As POINTAPI, blend As BLENDFUNCTION
     Dim lastError As Long
     If Not mReady Then Err.Raise 5, "cWidgetSurface.Present", "Surface not ready"
     If hwnd = 0 Then Err.Raise 5, "cWidgetSurface.Present", "Window required"
     blend.AlphaFormat = AC_SRC_ALPHA
     blend.BlendOp = AC_SRC_OVER
-    blend.SourceConstantAlpha = opacity
+    If opacity < 0 Or opacity > 100 Then Err.Raise 5, "cWidgetSurface.Present", "Opacity must be 0 to 100"
+    blend.SourceConstantAlpha = CByte(CDbl(opacity) * 255# / 100#)
     If UpdateLayeredWindow(hwnd, destinationDC, ByVal 0&, mSize, mDC, origin, 0, VarPtr(blend), ULW_ALPHA) = 0 Then
         lastError = Err.LastDllError
         Err.Raise vbObjectError + 2063, "cWidgetSurface.Present", "UpdateLayeredWindow failed: " & lastError

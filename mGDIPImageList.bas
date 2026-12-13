@@ -14,6 +14,24 @@ Private Type VisualPointF
     y As Single
 End Type
 
+
+' Stage 8E4: isolated group compositing (host-space coordinates in pixels).
+Private Type CompositeRectF
+    x As Single
+    y As Single
+    Width As Single
+    Height As Single
+End Type
+Private Declare Function GdipGetVisibleClipBounds Lib "gdiplus" _
+    (ByVal graphics As Long, ByRef bounds As CompositeRectF) As Long
+Private Declare Function GdipTranslateWorldTransform Lib "gdiplus" _
+    (ByVal graphics As Long, ByVal dx As Single, ByVal dy As Single, ByVal matrixOrder As Long) As Long
+Public Declare Function GdipSetPageUnit Lib "gdiplus" _
+    (ByVal graphics As Long, ByVal unit As Long) As Long
+Private Declare Function GdipBitmapGetPixel Lib "gdiplus" _
+    (ByVal bitmap As Long, ByVal x As Long, ByVal y As Long, ByRef argb As Long) As Long
+Private Const MaxCompositeBytes As Double = 268435456# ' 256 MiB per temporary bitmap
+
 Private Declare Function GdipDrawImagePointsRect Lib "gdiplus" _
     (ByVal gpGraphics As Long, ByVal image As Long, _
      ByRef points As VisualPointF, ByVal count As Long, _
@@ -1021,4 +1039,247 @@ Public Sub DrawVisualBitmap(ByVal gpGraphics As Long, ByVal img As Long, _
 
     If status <> 0 Then Err.Raise vbObjectError + 2012, , "DrawVisualBitmap: GDI+ status " & status
     If cleanupStatus <> 0 Then Err.Raise vbObjectError + 2013, , "GdipDisposeImageAttributes: " & cleanupStatus
+End Sub
+
+' Transform all four corners, including the lower-right corner. The
+' enclosing host-space rectangle is not necessarily the nominal Canvas.
+Public Sub GetTransformedImageBounds(ByVal visual As IVisual, ByVal width As Long, _
+                                     ByVal height As Long, ByRef minX As Double, _
+                                     ByRef minY As Double, ByRef maxX As Double, ByRef maxY As Double)
+    Dim i As Long, px As Double, py As Double
+    For i = 0 To 3
+        px = 0#: py = 0#
+        If (i And 1) <> 0 Then px = width
+        If (i And 2) <> 0 Then py = height
+        Call visual.LocalToHost(px, py)
+        If i = 0 Then
+            minX = px: maxX = px: minY = py: maxY = py
+        Else
+            If px < minX Then minX = px
+            If px > maxX Then maxX = px
+            If py < minY Then minY = py
+            If py > maxY Then maxY = py
+        End If
+    Next i
+End Sub
+
+Private Sub CheckCompositeStatus(ByVal status As Long, ByVal operation As String)
+    If status <> 0 Then Err.Raise vbObjectError + 2080, "Widget compositing", operation & ": GDI+ status " & status
+End Sub
+
+' Scratch pixels correspond to host pixels, with an integer translation.
+' All allocations are owned by this pass, not by the image resource list.
+Public Sub DrawCompositeCanvas(ByVal destination As Long, ByVal canvas As clsWidgetCanvas, _
+                               ByVal opacity As Double)
+    Dim minX As Double, minY As Double, maxX As Double, maxY As Double
+    Dim clip As CompositeRectF
+    Dim x As Long, y As Long, width As Long, height As Long
+    Dim bitmap As Long, graphics As Long, imageAttr As Long
+    Dim matrix As ColorMatrix
+    Dim status As Long, errNumber As Long, errDescription As String
+    If opacity <= 0# Then Exit Sub
+    If Not canvas.GetRenderBounds(minX, minY, maxX, maxY) Then Exit Sub
+
+    ' Round outwards, including negative coordinates. Leave two pixels of
+    ' padding for interpolation at transformed image edges.
+    minX = Int(minX) - 2#: minY = Int(minY) - 2#
+    maxX = -Int(-maxX) + 2#: maxY = -Int(-maxY) + 2#
+    Call CheckCompositeStatus(GdipGetVisibleClipBounds(destination, clip), "GetVisibleClipBounds")
+    If clip.Width <= 0! Or clip.Height <= 0! Then Exit Sub
+    ' Only the real destination's visible rectangle constrains allocation.
+    ' For a nested group this is the enclosing group's scratch surface.
+    If minX < Int(CDbl(clip.x)) Then minX = Int(CDbl(clip.x))
+    If minY < Int(CDbl(clip.y)) Then minY = Int(CDbl(clip.y))
+    If maxX > -Int(-(CDbl(clip.x) + clip.Width)) Then maxX = -Int(-(CDbl(clip.x) + clip.Width))
+    If maxY > -Int(-(CDbl(clip.y) + clip.Height)) Then maxY = -Int(-(CDbl(clip.y) + clip.Height))
+    If maxX <= minX Or maxY <= minY Then Exit Sub
+    If (maxX - minX) * (maxY - minY) * 4# > MaxCompositeBytes Then _
+        Err.Raise 5, "DrawCompositeCanvas", "Composite bitmap exceeds 256 MiB"
+    x = CLng(minX): y = CLng(minY)
+    width = CLng(maxX - minX): height = CLng(maxY - minY)
+
+    On Error GoTo Composite_Error
+    Call CheckCompositeStatus(GdipCreateBitmapFromScan0(width, height, 0, _
+                               PixelFormat32bppPARGB, 0, bitmap), "Create group bitmap")
+    Call CheckCompositeStatus(GdipGetImageGraphicsContext(bitmap, graphics), "Get group Graphics")
+    Call CheckCompositeStatus(GdipSetPageUnit(graphics, 2&), "Set group UnitPixel")
+    Call CheckCompositeStatus(GdipGraphicsClear(graphics, 0&), "Clear group bitmap")
+    Call CheckCompositeStatus(GdipTranslateWorldTransform(graphics, -CSng(x), -CSng(y), 0&), "Translate group origin")
+
+    ' The group's own multiplier is deliberately NOT passed to its children.
+    Call canvas.RenderChildren(graphics, 1#)
+    Call CheckCompositeStatus(GdipFlush(graphics, 1&), "Flush group Graphics")
+    Call CheckCompositeStatus(GdipDeleteGraphics(graphics), "Delete group Graphics")
+    graphics = 0
+
+    matrix.m(0, 0) = 1!: matrix.m(1, 1) = 1!: matrix.m(2, 2) = 1!
+    matrix.m(3, 3) = CSng(opacity): matrix.m(4, 4) = 1!
+    Call CheckCompositeStatus(GdipCreateImageAttributes(imageAttr), "Create group ImageAttributes")
+    Call CheckCompositeStatus(GdipSetImageAttributesColorMatrix(imageAttr, ColorAdjustTypeBitmap, _
+                              1, matrix, ByVal 0&, ColorMatrixFlagsDefault), "Set group alpha")
+    ' The bitmap is already transformed. Draw it 1:1 in host coordinates.
+    Call CheckCompositeStatus(GdipDrawImageRectRectI(destination, bitmap, x, y, width, height, _
+                              0, 0, width, height, 2&, imageAttr, 0, 0), "Draw group bitmap")
+    Call CheckCompositeStatus(GdipDisposeImageAttributes(imageAttr), "Dispose group ImageAttributes")
+    imageAttr = 0
+    Call CheckCompositeStatus(GdipDisposeImage(bitmap), "Dispose group bitmap")
+    bitmap = 0
+    Exit Sub
+Composite_Error:
+    errNumber = Err.Number: errDescription = Err.Description
+    ' Native cleanup returns a status, rather than throwing a VB error.
+    If imageAttr <> 0 Then
+        status = GdipDisposeImageAttributes(imageAttr)
+        If status <> 0 Then Debug.Print "Group ImageAttributes cleanup: "; status
+    End If
+    If graphics <> 0 Then
+        status = GdipDeleteGraphics(graphics)
+        If status <> 0 Then Debug.Print "Group Graphics cleanup: "; status
+    End If
+    If bitmap <> 0 Then
+        status = GdipDisposeImage(bitmap)
+        If status <> 0 Then Debug.Print "Group bitmap cleanup: "; status
+    End If
+    Err.Raise errNumber, "DrawCompositeCanvas", errDescription
+End Sub
+
+' The following diagnostic uses synthetic opaque source images, no PNG
+' resources and no window. Sampling occurs after the Graphics is deleted.
+Private Sub CreateOpacityTestBitmap(ByVal width As Long, ByVal height As Long, _
+                                    ByVal argb As Long, ByRef bitmap As Long, ByRef graphics As Long)
+    Call CheckCompositeStatus(GdipCreateBitmapFromScan0(width, height, 0, _
+                               PixelFormat32bppPARGB, 0, bitmap), "Create test bitmap")
+    Call CheckCompositeStatus(GdipGetImageGraphicsContext(bitmap, graphics), "Get test Graphics")
+    Call CheckCompositeStatus(GdipSetPageUnit(graphics, 2&), "Set test UnitPixel")
+    Call CheckCompositeStatus(GdipGraphicsClear(graphics, argb), "Clear test bitmap")
+    Call CheckCompositeStatus(GdipDeleteGraphics(graphics), "Delete test Graphics")
+    graphics = 0
+End Sub
+
+Private Sub RenderOpacityTest(ByVal root As IVisual, ByVal bitmap As Long, ByRef graphics As Long)
+    Call CheckCompositeStatus(GdipGetImageGraphicsContext(bitmap, graphics), "Get test Graphics")
+    Call CheckCompositeStatus(GdipSetPageUnit(graphics, 2&), "Set test UnitPixel")
+    Call CheckCompositeStatus(GdipGraphicsClear(graphics, 0&), "Clear test scene")
+    Call root.Render(graphics)
+    Call CheckCompositeStatus(GdipFlush(graphics, 1&), "Flush test scene")
+    Call CheckCompositeStatus(GdipDeleteGraphics(graphics), "Delete test Graphics")
+    graphics = 0
+End Sub
+
+Private Sub CheckOpacityTestPixel(ByVal bitmap As Long, ByVal x As Long, ByVal y As Long, _
+                                  ByVal expectedAlpha As Long, ByVal testName As String, _
+                                  Optional ByVal expectBlue As Boolean = False)
+    Dim argb As Long, alpha As Long
+    Call CheckCompositeStatus(GdipBitmapGetPixel(bitmap, x, y, argb), "Read test pixel")
+    alpha = (argb And &H7F000000) \ &H1000000
+    If argb < 0 Then alpha = alpha + 128
+    Debug.Print testName & ": alpha = "; alpha; " expected "; expectedAlpha
+    If Abs(alpha - expectedAlpha) > 2 Then Err.Raise 5, "TestCompositeOpacityPixels", testName & ": unexpected alpha"
+    If expectBlue Then
+        If (argb And &HFF&) < 245 Or (argb And &HFF0000) > &HA0000 Then _
+            Err.Raise 5, "TestCompositeOpacityPixels", testName & ": underlying red layer visible"
+    End If
+End Sub
+
+Public Sub TestCompositeOpacityPixels()
+    Dim root As clsWidgetCanvas, group As clsWidgetCanvas
+    Dim red As cImageGDIP, blue As cImageGDIP, sibling As cImageGDIP
+    Dim redBitmap As Long, blueBitmap As Long, target As Long, graphics As Long
+    Dim minX As Double, minY As Double, maxX As Double, maxY As Double
+    Dim errNumber As Long, errDescription As String, status As Long
+    On Error GoTo Test_Error
+    If lngGDI = 0 Then Err.Raise 5, , "GDI+ not started"
+    Call CreateOpacityTestBitmap(24, 24, &HFFFF0000, redBitmap, graphics)
+    Call CreateOpacityTestBitmap(24, 24, &HFF0000FF, blueBitmap, graphics)
+    Call CreateOpacityTestBitmap(80, 80, 0&, target, graphics)
+
+    Set root = New clsWidgetCanvas
+    root.Width = 5: root.Height = 5
+    Set sibling = New cImageGDIP
+    sibling.bitmap = redBitmap
+    sibling.Width = 8: sibling.Height = 8
+    sibling.Left = 4: sibling.Top = 4
+    Call root.AddChild(sibling)
+    Set group = New clsWidgetCanvas
+    group.Width = 5: group.Height = 5
+    group.Left = 20: group.Top = 20
+    Call root.AddChild(group)
+    Set red = New cImageGDIP
+    red.bitmap = redBitmap
+    red.Width = 24: red.Height = 24
+    Call group.AddChild(red)
+    Set blue = New cImageGDIP
+    blue.bitmap = blueBitmap
+    blue.Width = 24: blue.Height = 24
+    blue.Left = 12
+    Call group.AddChild(blue)
+    group.Opacity = 50
+
+    If Not group.GetRenderBounds(minX, minY, maxX, maxY) Then Err.Raise 5, , "Missing group bounds"
+    If minX <> 20# Or minY <> 20# Or maxX <> 56# Or maxY <> 44# Then Err.Raise 5, , "Incorrect group bounds"
+    Call RenderOpacityTest(root, target, graphics)
+    Call CheckOpacityTestPixel(target, 36, 32, 191, "Inherited overlap")
+    Call CheckOpacityTestPixel(target, 24, 32, 128, "Inherited single layer")
+
+    group.CompositeOpacity = True
+    Call RenderOpacityTest(root, target, graphics)
+    Call CheckOpacityTestPixel(target, 36, 32, 128, "Composited overlap", True)
+    Call CheckOpacityTestPixel(target, 48, 32, 128, "Outside nominal Canvas", True)
+    Call CheckOpacityTestPixel(target, 70, 70, 0, "Outside descendants")
+
+    blue.Opacity = 50
+    Call RenderOpacityTest(root, target, graphics)
+    Call CheckOpacityTestPixel(target, 36, 32, 128, "Independent image alpha over opaque base")
+    Call CheckOpacityTestPixel(target, 48, 32, 64, "Independent image alpha outside overlap", True)
+    blue.Opacity = 100
+
+    root.CompositeOpacity = True
+    root.Opacity = 50
+    Call RenderOpacityTest(root, target, graphics)
+    Call CheckOpacityTestPixel(target, 36, 32, 64, "Nested compositing", True)
+    Call CheckOpacityTestPixel(target, 8, 8, 128, "Sibling unaffected by inner opacity")
+
+    ' Rotate past the physical left edge. Nested scratch origins now differ.
+    group.Rotate = 90
+    Call RenderOpacityTest(root, target, graphics)
+    Call CheckOpacityTestPixel(target, 8, 36, 64, "Rotated nested composite", True)
+    Call CheckOpacityTestPixel(target, 8, 50, 64, "Rotated overflow", True)
+    Call CheckOpacityTestPixel(target, 30, 36, 0, "Rotated outside")
+
+    root.Opacity = 100
+    group.Opacity = 100
+    Call RenderOpacityTest(root, target, graphics)
+    Call CheckOpacityTestPixel(target, 8, 36, 255, "Fully opaque fast path", True)
+    group.Opacity = 0
+    Call RenderOpacityTest(root, target, graphics)
+    Call CheckOpacityTestPixel(target, 8, 36, 0, "Zero opacity fast path")
+
+    GoTo Test_Cleanup
+Test_Error:
+    errNumber = Err.Number: errDescription = Err.Description
+    Resume Test_Cleanup
+Test_Cleanup:
+    On Error GoTo 0
+    If Not root Is Nothing Then Call root.RemoveAllChildren
+    If Not red Is Nothing Then red.bitmap = 0
+    If Not blue Is Nothing Then blue.bitmap = 0
+    If Not sibling Is Nothing Then sibling.bitmap = 0
+    If graphics <> 0 Then
+        status = GdipDeleteGraphics(graphics)
+        If status <> 0 Then Debug.Print "Test Graphics cleanup: "; status
+    End If
+    If target <> 0 Then
+        status = GdipDisposeImage(target)
+        If status <> 0 Then Debug.Print "Test target cleanup: "; status
+    End If
+    If blueBitmap <> 0 Then
+        status = GdipDisposeImage(blueBitmap)
+        If status <> 0 Then Debug.Print "Test blue bitmap cleanup: "; status
+    End If
+    If redBitmap <> 0 Then
+        status = GdipDisposeImage(redBitmap)
+        If status <> 0 Then Debug.Print "Test red bitmap cleanup: "; status
+    End If
+    If errNumber <> 0 Then Err.Raise errNumber, "TestCompositeOpacityPixels", errDescription
+    Debug.Print "Composite opacity: all pixel checks passed"
 End Sub
