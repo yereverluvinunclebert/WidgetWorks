@@ -1,4 +1,4 @@
-# Transparent-Cairo-VB6
+# WidgetWorks A lightweight graphical widget engine for VB6 and twinBASIC
 
 This program provides a replacement for some of Olaf Schmidt's RichClient graphic capability, namely adding the following functionality to 32bit VB6 and 64bit TwinBasic:
 
