@@ -25,6 +25,7 @@ Private Const MK_CONTROL = &H8
 Private Const MK_MBUTTON = &H10
 
 Private Declare Function GetCapture Lib "user32" () As Long
+Private Declare Function GetForegroundWindow Lib "user32" () As Long
 
 
 ' One controller per logical host. The native hook is installed separately.
@@ -37,6 +38,56 @@ Private mActiveVisual As IVisual
 Private mDragCanvas As clsWidgetCanvas
 Private mDragOffsetX As Double
 Private mDragOffsetY As Double
+Private mTraceDragging As Boolean
+Private mTraceFirstMove As Boolean
+Private mTracePositionLogged As Boolean
+
+' Diagnostic build only. Disable this flag after the investigation.
+Private Const TRACE_ON_START As Boolean = True
+
+Friend Property Get Dragging() As Boolean
+    Dragging = Not (mDragCanvas Is Nothing)
+End Property
+
+' Write only transitions, not every mouse move. This also works in an EXE
+' without the IDE Immediate window. Logging must not interrupt input.
+Private Sub TraceLine(ByVal message As String)
+    Dim fileNumber As Integer
+    Dim opened As Boolean
+    Dim path As String
+    If Not mTraceDragging Then Exit Sub
+    On Error GoTo Trace_Error
+    Debug.Print message
+    path = Environ$("TEMP")
+    If Len(path) = 0 Then Exit Sub
+    fileNumber = FreeFile
+    Open path & "\WidgetWorks-drag.log" For Append As #fileNumber
+    opened = True
+    Print #fileNumber, Format$(Now, "hh:nn:ss") & " " & message
+    Close #fileNumber
+    Exit Sub
+Trace_Error:
+    ' Diagnostic failure must not cancel a drag.
+    On Error GoTo Trace_Exit
+    If opened Then Close #fileNumber
+Trace_Exit:
+End Sub
+
+Friend Sub TraceNativeState(ByVal message As String)
+    If Not mTraceDragging Then Exit Sub
+    Call TraceLine(message & " hwnd=" & CStr(mHwnd) & _
+        " capture=" & CStr(GetCapture()) & _
+        " foreground=" & CStr(GetForegroundWindow()) & _
+        " dragging=" & CStr(Dragging))
+End Sub
+
+Public Property Get TraceDragging() As Boolean
+    TraceDragging = mTraceDragging
+End Property
+
+Public Property Let TraceDragging(ByVal Value As Boolean)
+    mTraceDragging = Value
+End Property
 
 Public Sub Initialise(ByVal hwnd As Long, ByVal engine As cWidgetEngine, _
                       ByVal scheduler As cWidgetScheduler)
@@ -46,6 +97,9 @@ Public Sub Initialise(ByVal hwnd As Long, ByVal engine As cWidgetEngine, _
     Set mEngine = engine
     Set mScheduler = scheduler
     mHwnd = hwnd
+    mTraceDragging = TRACE_ON_START
+    Call TraceLine("--- Input initialised ---")
+    Call TraceNativeState("Initial state")
 End Sub
 
 Public Property Get WindowHandle() As Long
@@ -65,10 +119,21 @@ End Sub
 Private Function FindDragCanvas(ByVal visual As IVisual) As clsWidgetCanvas
     Dim ancestor As IVisual
     Dim canvas As clsWidgetCanvas
+    Dim img As cImageGDIP
+
+    ' The topmost alpha-hit image decides whether this is an action or a drag.
+    ' Never search through an interactive image for a passive layer below it.
+    If Not TypeOf visual Is cImageGDIP Then Exit Function
+    Set img = visual
+    If mTraceDragging Then Call TraceLine("Drag hit: " & img.Name & " HasPressAction=" & CStr(img.HasPressAction))
+    If img.HasPressAction Then Exit Function
+
     Set ancestor = visual.Parent
     Do While Not ancestor Is Nothing
         If TypeOf ancestor Is clsWidgetCanvas Then
             Set canvas = ancestor
+            If mTraceDragging Then Call TraceLine("Ancestor: " & canvas.Name & _
+                " Draggable=" & CStr(canvas.Draggable) & " Locked=" & CStr(canvas.Locked))
             If canvas Is mEngine.Root Then Exit Function
             If canvas.Draggable Then
                 If canvas.Locked = 0 Then Set FindDragCanvas = canvas
@@ -102,6 +167,8 @@ Private Sub ClearDragState()
     Set mDragCanvas = Nothing
     mDragOffsetX = 0
     mDragOffsetY = 0
+    mTraceFirstMove = False
+    mTracePositionLogged = False
 End Sub
 
 Private Sub UpdateCanvasDrag(ByVal x As Long, ByVal y As Long)
@@ -126,7 +193,15 @@ Private Sub UpdateCanvasDrag(ByVal x As Long, ByVal y As Long)
     mDragCanvas.Left = newX
     mDragCanvas.Top = newY
     Call mScheduler.RequestWidgetRefresh
-    RaiseEvent WorkRequested
+    If mTraceDragging And Not mTracePositionLogged Then
+        mTracePositionLogged = True
+        Call TraceLine("First position changed: " & CStr(newX) & "," & CStr(newY) & _
+            " FramePending=" & CStr(mScheduler.FramePending))
+        RaiseEvent WorkRequested
+        Call TraceLine("WorkRequested returned")
+    Else
+        RaiseEvent WorkRequested
+    End If
 End Sub
 
 ' Release only capture belonging to our window. Clear the reference first,
@@ -166,6 +241,7 @@ Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As Long, ByVal lParam 
     Dim button As Integer, shift As Integer
     Dim visual As IVisual
     Dim rootCanvas As clsWidgetCanvas
+    Dim errMessage As String
     If mHwnd = 0 Or mEngine Is Nothing Then Exit Sub
     On Error GoTo Input_Error
     Select Case Msg
@@ -188,30 +264,45 @@ Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As Long, ByVal lParam 
                     If Not mDragCanvas Is Nothing Or Not mActiveVisual Is Nothing Then Call CancelVisualCapture
                     If Not rootCanvas Is Nothing Then Set visual = rootCanvas.HitTest(x, y)
                     If Not visual Is Nothing Then
-                        If (shift And 1) <> 0 Then
-                            Set mDragCanvas = FindDragCanvas(visual)
-                            If Not mDragCanvas Is Nothing Then
-                                ' Manual dragging takes precedence over animation of this branch.
-                                Call mScheduler.CancelAnimationForVisual(mDragCanvas)
-                                Call BeginCanvasDrag(x, y)
-                                Call SetCapture(mHwnd)
-                                If GetCapture() <> mHwnd Then Call ClearDragState
-                                RaiseEvent WorkRequested
-                                Exit Sub
+                        ' A passive image initiates dragging without Shift.
+                        ' Interactive images always retain their own press action.
+                        Set mDragCanvas = FindDragCanvas(visual)
+                        If Not mDragCanvas Is Nothing Then
+                            ' Manual dragging takes precedence over animation of this branch.
+                            Call mScheduler.CancelAnimationForVisual(mDragCanvas)
+                            Call BeginCanvasDrag(x, y)
+                            If mTraceDragging Then Call TraceNativeState("Drag begin: " & mDragCanvas.Name)
+                            Call SetCapture(mHwnd)
+                            Call TraceNativeState("After SetCapture")
+                            If GetCapture() <> mHwnd Then
+                                Call ClearDragState
+                            ElseIf Not mDragCanvas Is Nothing Then
+                                mTraceFirstMove = True
                             End If
+                            RaiseEvent WorkRequested
+                            Exit Sub
                         End If
+                        Call TraceLine("Drag not selected; ordinary image press")
                         Set mActiveVisual = visual
                         Call SetCapture(mHwnd)
                         If GetCapture() <> mHwnd Then Set mActiveVisual = Nothing
                         button = 1
                         Call visual.MouseDown(button, shift, x, y)
+                    Else
+                        Call TraceLine("Drag hit: no visual")
                     End If
 
                 Case WM_MOUSEMOVE
                     If Not mDragCanvas Is Nothing Then
+                        If mTraceDragging And mTraceFirstMove Then
+                            Call TraceNativeState("Drag first move: button=" & CStr(button) & _
+                                " x=" & CStr(x) & " y=" & CStr(y))
+                            mTraceFirstMove = False
+                        End If
                         If (button And 1) <> 0 And GetCapture() = mHwnd Then
                             Call UpdateCanvasDrag(x, y)
                         Else
+                            Call TraceNativeState("Drag stopped: left button or capture lost")
                             Call CancelVisualCapture
                         End If
                         Exit Sub
@@ -226,6 +317,7 @@ Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As Long, ByVal lParam 
 
                 Case WM_LBUTTONUP
                     If Not mDragCanvas Is Nothing Then
+                        Call TraceLine("Drag end: mouse up")
                         Call UpdateCanvasDrag(x, y)
                         Call CancelVisualCapture
                         Exit Sub
@@ -240,16 +332,20 @@ Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As Long, ByVal lParam 
             End Select
 
         Case WM_CAPTURECHANGED
+            If mTraceDragging And Not mDragCanvas Is Nothing Then Call TraceNativeState("Drag WM_CAPTURECHANGED: new hwnd=" & CStr(lParam))
             ' Another window took capture. Do not reacquire it here.
             Set mActiveVisual = Nothing
             Call ClearDragState
 
         Case WM_CANCELMODE
+            If mTraceDragging And Not mDragCanvas Is Nothing Then Call TraceNativeState("Drag WM_CANCELMODE")
             Call CancelVisualCapture
     End Select
 
     Exit Sub
 Input_Error:
-    Debug.Print "cWidgetInput: " & Err.Number & " - " & Err.Description
+    errMessage = "cWidgetInput: " & Err.Number & " - " & Err.Description
+    Debug.Print errMessage
+    Call TraceLine(errMessage)
     Call CancelVisualCapture
 End Sub

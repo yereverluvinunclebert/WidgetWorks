@@ -32,6 +32,7 @@ Private m_Base As clsVisualBase
 
 Private mIndex As Integer
 Private mName As String
+Private mHasPressAction As Boolean
 
 Private mTooltip As String
 Private mBitmap As Long
@@ -51,6 +52,17 @@ Private mAlpha() As Byte
 Public Event MouseDown(Button As Integer, Shift As Integer, x As Single, y As Single)
 Public Event MouseMove(Button As Integer, Shift As Integer, x As Single, y As Single)
 Public Event MouseUp(Button As Integer, Shift As Integer, x As Single, y As Single)
+
+' False (default): a decorative image may initiate a drag of its Canvas.
+' True: reserve the left-button gesture for the image's own MouseDown,
+' MouseUp or click action. Set this when wiring application event handlers.
+Public Property Get HasPressAction() As Boolean
+    HasPressAction = mHasPressAction
+End Property
+
+Public Property Let HasPressAction(ByVal Value As Boolean)
+    mHasPressAction = Value
+End Property
 
 '---------------------------------------------------------------------------------------
 ' Procedure : Class_Initialize

@@ -29,6 +29,17 @@ Attribute bubblingEventImg.VB_VarHelpID = -1
 Public index As Long   ' optional (for identification)
 Public Name As String  ' optional (for identification)
 
+' Application-specific routing metadata. Keep this list in step with the
+' real MouseDown/MouseUp (or future Click) actions in this event host.
+' A WithEvents connection alone does not imply a meaningful press action.
+Public Property Get HasPressAction() As Boolean
+    Select Case LCase$(Name)
+        Case "lockbutton", "prefsbutton", "tickbutton", "startbutton", _
+             "middlebutton", "stopbutton", "helpbutton"
+            HasPressAction = True
+    End Select
+End Property
+
 '---------------------------------------------------------------------------------------
 ' Procedure : bubblingEventImg_MouseDown
 ' Author    : beededea
@@ -62,7 +73,9 @@ Private Sub bubblingEventImg_MouseDown(Button As Integer, Shift As Integer, x As
         Case "helpbutton"
             Call helpbutton_mouseDown(Sender)
         Case "tardis"
-            Call tardis_mouseDown(Sender)
+            ' The original handler has no active action. Keep this image
+            ' passive for dragging; retain the experimental routine below.
+            'Call tardis_mouseDown(Sender)
         Case Else
             'Call otherItem_mouseDown(Sender)
     End Select
