@@ -29,13 +29,21 @@ The CAIRO.DLL used is still a 32bit DLL and so converting from RichClient to thi
 
 **Status:**
 
-A working test program - Puts multiple images on screen using GDI+ with a right click menu on an invisible VB6 form using an image class that encapsulates the properties of each image. 
+A working test program - Puts multiple images on screen using GDI+ with a right click menu on an invisible VB6 form, the image objects and canvases using an interface class that encapsulates the properties of each canvas/image. 
 Each layer image is now identified via hit-testing and a click through any transparent area is passed to the layer below. Event raising for each layer is enabled and events handled.
 
-Currently ironing some bugs in the VB6 version, then will be creating a widgetForm class that will provide a 'home' or parent for the images.
+- Core widget framework — tested.
+- Hierarchical transformations — tested.
+- Animation and completion events — tested.
+- Independent engine, scheduler, surface and input classes — tested.
+- True Canvas compositing — tested.
+- VB6 compatibility — established.
+- TwinBASIC Win32 compatibility — established.
 
-TwinBasic version not working as it is not yet tested after recent changes.
+Currently ironing some bugs in the VB6 version, creating a widget canvas class that will provide a 'home' or parent for the images.
 
-
-
- 
+- TwinBasic version working using a dictionary
+- Migrate to native collections for VB6 and TwinBasic
+- Implement simplePSD parser as an option to the XML reader
+- Document user guide 
+- remove experimental code for Cairo and window creation using APIs
