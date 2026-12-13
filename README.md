@@ -1,23 +1,21 @@
 # Transparent-Cairo-VB6
 
-This program provides a replacement graphic for some of Olaf Schmidt's RichClient functionality, namely adding the following functionality to 32bit VB6 and 64bit TwinBasic:
+This program provides a replacement for some of Olaf Schmidt's RichClient graphic capability, namely adding the following functionality to 32bit VB6 and 64bit TwinBasic:
 
 - PNG graphic support using GDI+
 - a wrapper around a dictionary class to emulate a RichClient imageList as a partial drop-in replacement
 - a graphic framework providing parent/child canvas and image objects that have the following capability:
     - transparency
     - hit testing
-    - respond to standard VB6 control events
+    - response to standard VB6 control events
     - dragging by mouse
     - animations, easeIn/out, fade &c
 
-The project will be an improvement over what Richclient provides with regard to PNG and other graphic capabilities but also documentation. The graphic functions will NOT be a drop-in replacement but will be self-explanatory and fully documented.
+The project will be an improvement over what Richclient provides with regard to PNG and other graphic capabilities but also critically, documentation. The graphic functions will NOT be a drop-in replacement but will be similar in operation, self-explanatory and fully documented.
 
-This project uses non-VB6-traditional methods of painting PNGs to a transparent VB6 form using a wrapper around GDI+.
-This program runs using 32bit VB6 or 64bit TwinBasic. The original concept was designed and created by myself and then I used chatGPT in 'chat' mode to create the graphics framework, the heirarchy, animation, the scheduling, event handling and compositing.
-This work could not have been completed in a meaningful timescale without the help of ChatGPT. It would have taken me two years. Chat GPT did the same in two days.
+This project uses non-VB6-traditional methods of painting PNGs to a transparent VB6 form using a wrapper around GDI+. It runs using 32bit VB6 or 64bit TwinBasic. The original concept was designed and created by myself and then I used chatGPT in 'chat' mode to create the graphics framework, the heirarchy, animation, the scheduling, event handling and compositing. This work could not have been completed in a meaningful timescale without the help of ChatGPT. It would have taken me two years. ChatGPT did the same in two days.
 
-Credit is due to Olaf Schmidt for implementing the same all using his own brain. Unfortunately, the closed source nature of his delivery made it untenable for use with 64bit applications so, sections like this have had to be re-invented.
+Credit is due to Olaf Schmidt for providing the inspiration. Also, I have to credit him for implementing the same level of capability but all using his own brain. Unfortunately, the closed source nature of his delivery made it untenable for use with 64bit applications so, sections like this have had to be re-invented. This is now fully open source for your delectation and delight.
 
 
 ![cogs](https://github.com/yereverluvinunclebert/SteamyDock/assets/2788342/ba617c24-0c77-4577-b211-47e1c05a4a5e)
