@@ -13,9 +13,9 @@ This program provides a replacement for some of Olaf Schmidt's RichClient graphi
 
 The project will be an improvement over what Richclient provides with regard to PNG and other graphic capabilities but also critically, documentation. The graphic functions will NOT be a drop-in replacement but will be similar in operation, self-explanatory and fully documented.
 
-This project uses non-VB6-traditional methods of painting PNGs to a transparent VB6 form using a wrapper around GDI+. It runs using 32bit VB6 and eventually 64bit using TwinBasic. The original concept was designed and created by myself and then chatGPT was utilised in 'chat' mode to create the graphics framework heirarchy, animation, scheduling and interpolation, event handling and compositing. This work could not have been completed in a meaningful timescale without the help of ChatGPT. It would have taken me two years. ChatGPT did the same in two days.
+This project uses non-VB6-traditional methods of painting PNGs to a transparent VB6 form using a wrapper around GDI+. It runs using 32bit VB6 and 64bit using TwinBasic with the WinDevLib package. The original concept was designed and created by myself and then chatGPT was utilised in 'chat' mode to create the graphics framework heirarchy, animation, scheduling and interpolation, event handling and compositing. This work could not have been completed in a meaningful timescale without the help of ChatGPT. It would have taken me two years. ChatGPT did the same in three days of co-operative work.
 
-Credit is due to Olaf Schmidt for providing the inspiration. Also, I have to credit him for implementing the same level of capability in RichClient but using his own brain alone. Quite a feat. Unfortunately, the closed source nature of his delivery made it untenable for use with 64bit applications so, portions of functionality have had to be re-invented. This component is now fully open source for your usage, delectation and delight.
+Credit is due to Olaf Schmidt for providing the inspiration. Also, I have to credit him for implementing the same level of capability in RichClient but using his own brain alone. Quite a feat. Unfortunately, the closed source nature of his delivery made it untenable for use with 64bit applications so, portions of functionality have had to be re-invented from scratch. This component is now fully open source for your usage, delectation and delight.
 
 
 ![cogs](https://github.com/yereverluvinunclebert/SteamyDock/assets/2788342/ba617c24-0c77-4577-b211-47e1c05a4a5e)
@@ -29,9 +29,9 @@ The eventual idea is eventually to move away from low level Windows specific gra
 **Fig02. This program displaying PNG images placed from an imagelist onto a transparent form using GDI+.** 
 
 
-Image above shows good progress replicating an existing RichClient program in looks (if not yet all functionality), success in placing multiple images onto the desktop using transparent PNGs, the size and location details read from a PSD file via an extracted XML descriptor, similarly extracted images are then read into a dictionary/imagelist, then placed lightning-fast onto the display using GDI+.
+Image above shows good progress replicating an existing RichClient program in looks and functionality, success in placing multiple images onto the desktop using transparent PNGs, the size and location details read from a PSD file via an extracted XML descriptor, similarly extracted images are then read into a dictionary/imagelist, then placed lightning-fast onto the display using GDI+.
 
-I am Working with GDI+ as a proof of concept to test the framework until the Cairo elements are working as efficiently as GDI+
+I am Working with GDI+ as a proof of concept to test the framework until the Cairo elements are working as efficiently as GDI+. The GDI+ graphics are perfect for Windows but the eventual aim is multi-platform.
 
 <img width="1252" height="699" alt="trinket0001" src="https://github.com/user-attachments/assets/9be0e165-acee-4041-846a-504ae2bcabd4" />
 
@@ -50,15 +50,15 @@ Each layer image is now identified via hit-testing and a click through any trans
 - VB6 compatibility — established.
 - TwinBASIC Win32 compatibility — established.
 - TwinBasic 64bit compatibility — established.
+- Create developers guide - Done.
 
 Current tasks:
 
-- Migrate to native collections for VB6 and TwinBasic.
 - Implement simplePSD parser as an option to the XML reader.
-- Document user guide.
+- Create user guide.
 - Remove experimental code for Cairo and window creation using APIs.
 
-Future tasks
+Future tasks:
 
-Eventually it will use the Cairo wrapper DLL and TLB found here https://github.com/VBForumsCommunity/VbCairo. At the moment I am coding the program to operate with a combination of GDI+ functions, as per my older program, Steamydock - (https://github.com/yereverluvinunclebert/SteamyDock) The CAIRO.DLL used is still a 32bit DLL and so converting from RichClient to this new Cairo implementation will not help much with a 64bit implementation. The code to the Cairo wrapper is available though and in time should be compileable to a 64bit version using TwinBasic. 
+Eventually, the framework will use the Cairo wrapper DLL and TLB found here https://github.com/VBForumsCommunity/VbCairo. At the moment I am coding the program to operate with a combination of GDI+ functions, as per my older program, Steamydock - (https://github.com/yereverluvinunclebert/SteamyDock) The CAIRO.DLL used is still a 32bit DLL and so converting from RichClient to this new Cairo implementation will not help much with a 64bit implementation. The code to the Cairo wrapper is available though and in time should be compileable to a 64bit version using TwinBasic. 
 
