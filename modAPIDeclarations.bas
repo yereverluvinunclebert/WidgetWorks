@@ -57,6 +57,14 @@ Public Const HWND_NOTOPMOST As Long = -2
 Public Const HWND_BOTTOM As Long = 1
 Public Const SWP_NOSIZE As Long = &H1
 
+' RECT was formerly provided by the excluded experimental modWindowAPI.
+Public Type RECT
+    Left As Long
+    Top As Long
+    Right As Long
+    Bottom As Long
+End Type
+
 Public Type POINTAPI
     x As Long
     y As Long

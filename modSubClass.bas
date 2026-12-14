@@ -24,9 +24,10 @@ Private mHookHwnd As Long
 Private mPreviousProc As Long
 Private mHookProc As Long
 
-' Diagnostic A/B switch. False preserves the original message forwarding.
-' True consumes only the left-button drag messages owned by our controller.
-Private Const CONSUME_DRAG_MESSAGES As Boolean = False
+' WidgetWorks owns the native capture for a Canvas drag. In twinBASIC
+' forwarding the handled WM_LBUTTONDOWN to the original form procedure
+' was observed to generate WM_CAPTURECHANGED even with the same HWND.
+' Consume only the owned drag gesture; forward ordinary form messages.
 Private Const WM_MOUSEMOVE = &H200
 Private Const WM_LBUTTONDOWN = &H201
 Private Const WM_LBUTTONUP = &H202
@@ -74,15 +75,12 @@ Public Function SubclassProc(ByVal hwnd As Long, ByVal Msg As Long, _
     Dim previous As Long
     Dim ownedDragMessage As Boolean
     Dim wasDragging As Boolean
-    Dim traceDown As Boolean
     previous = mPreviousProc
     Set inputHost = mInput
     On Error GoTo Callback_Error
     If hwnd = mHookHwnd Then
         If Not inputHost Is Nothing Then
             wasDragging = inputHost.Dragging
-            traceDown = (Msg = WM_LBUTTONDOWN)
-            If traceDown Then Call inputHost.TraceNativeState("Bridge: before mouse down")
             Call inputHost.ProcessMessage(Msg, wParam, lParam)
             Select Case Msg
                 Case WM_LBUTTONDOWN
@@ -90,19 +88,18 @@ Public Function SubclassProc(ByVal hwnd As Long, ByVal Msg As Long, _
                 Case WM_MOUSEMOVE, WM_LBUTTONUP
                     ownedDragMessage = wasDragging
             End Select
-            If CONSUME_DRAG_MESSAGES And ownedDragMessage Then
-                If traceDown Then Call inputHost.TraceNativeState("Bridge: mouse down consumed")
+            ' MouseUp can clear Dragging; use the pre-dispatch state for
+            ' move/up so those messages cannot leak into the form handler.
+            If ownedDragMessage Then
                 SubclassProc = 0
                 Exit Function
             End If
-            If traceDown Then Call inputHost.TraceNativeState("Bridge: before original mouse down")
         End If
     End If
 ForwardMessage:
     On Error GoTo 0
     If previous <> 0 And IsWindow(hwnd) <> 0 Then
         SubclassProc = CallWindowProc(previous, hwnd, Msg, wParam, lParam)
-        If traceDown Then Call inputHost.TraceNativeState("Bridge: after original mouse down")
     End If
     Exit Function
 Callback_Error:

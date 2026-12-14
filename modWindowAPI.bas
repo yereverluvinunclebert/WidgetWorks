@@ -32,12 +32,13 @@ Private Declare Function MessageBox Lib "user32" Alias "MessageBoxA" (ByVal hwnd
 Private Declare Function CallWindowProc Lib "user32" Alias "CallWindowProcA" (ByVal lpPrevWndFunc As Long, ByVal hwnd As Long, ByVal Msg As Long, ByVal wParam As Long, ByVal lParam As Long) As Long
 
 ' --- Win32 Type Declarations ---
-Public Type RECT
-    Left As Long
-    Top As Long
-    Right As Long
-    Bottom As Long
-End Type
+' Stage 8F-final: RECT is now declared in modAPIDeclarations.bas.
+'Public Type RECT
+'    Left As Long
+'    Top As Long
+'    Right As Long
+'    Bottom As Long
+'End Type
 
 Private Type PAINTSTRUCT
     hDC As Long
@@ -154,7 +155,8 @@ Private Function MainWndProc(ByVal hwnd As Long, ByVal message As Long, ByVal wP
         EndPaint hwnd, ps
         
         ' now we paint the image using Cairo, Cairo HAS to load from file as the process to get Cairo to load from a collection is rather tricky using VB6 (Cairo requires a callback as input)
-        Call drawAlphaPngCairo(thisHDC, hWindowHwnd, App.Path & "\player.png", 50, 350)
+        ' Stage 8F-final: experimental Cairo renderer is not in the active project.
+        'Call drawAlphaPngCairo(thisHDC, hWindowHwnd, App.Path & "\player.png", 50, 350)
         
         ' now we paint the image using GDI+ extracting the image from a previously loaded dictionary, in this case Christian Buse's VBA dictionary replacement
         'Call drawAlphaPngGDIP(250, 250, 150, 150)
@@ -407,8 +409,9 @@ End Function
 ' Purpose   : the standard form unload routine called from several places
 '---------------------------------------------------------------------------------------
 '
-Public Sub thisForm_Unload()
-    ' Use the normal VB6 lifecycle for the physical host.
-    ' Form_Unload owns the actual engine cleanup.
-    Unload fullScreenForm
-End Sub
+' Stage 8F-final: thisForm_Unload is now declared in modMain.bas.
+'Public Sub thisForm_Unload()
+'    ' Use the normal VB6 lifecycle for the physical host.
+'    ' Form_Unload owns the actual engine cleanup.
+'    Unload fullScreenForm
+'End Sub

@@ -11,8 +11,8 @@ Begin VB.Form fullScreenForm
    ScaleHeight     =   209
    ScaleMode       =   3  'Pixel
    ScaleWidth      =   312
-   Begin VB.Timer tmrWidgetFrame
-      Enabled         =   0  'False
+   Begin VB.Timer tmrWidgetFrame 
+      Enabled         =   0   'False
       Interval        =   16
       Left            =   3540
       Top             =   2220
@@ -162,8 +162,8 @@ Public Sub vbFormSetup()
 
     On Error GoTo vbFormSetup_Error
 
-    hVBFormHwnd = fullScreenForm.hwnd
-    thisHDC = fullScreenForm.hdc
+    ' hVBFormHwnd = fullScreenForm.hwnd  ' Legacy API host only
+    thisHDC = fullScreenForm.hDC
     mWindowOpacity = 100
     sWidgetOpacity = "100"
     sWidgetZOrder = "2"
@@ -192,7 +192,7 @@ Public Sub vbFormSetup()
     ' create a canvas root object
     Set mEngine = New cWidgetEngine
     Call mEngine.Initialise(thisImageList, CanvasName, 900, 750)
-    Set mRoot = mEngine.Root
+    Set mRoot = mEngine.root
     mRoot.Tooltip = "Test widget"
     
     ' add single images to image list (dictionary)
@@ -237,11 +237,11 @@ End Sub
 ' Purpose   :
 '---------------------------------------------------------------------------------------
 '
-Private Sub Form_MouseUp(Button As Integer, Shift As Integer, x As Single, y As Single)
+Private Sub Form_MouseUp(button As Integer, shift As Integer, x As Single, y As Single)
 
     On Error GoTo Form_MouseUp_Error
 
-    If Button = 2 Then 'right click to display a menu
+    If button = 2 Then 'right click to display a menu
         PopupMenu menuForm.mnuMainMenu, vbPopupMenuRightButton
     End If
 
@@ -263,7 +263,7 @@ End Sub
 ' Purpose   :
 '---------------------------------------------------------------------------------------
 '
-Private Sub Form_Unload(Cancel As Integer)
+Public Sub Form_Unload(Cancel As Integer)
     On Error GoTo Form_Unload_Error
 
     Call ReleaseVisuals
@@ -276,7 +276,7 @@ Private Sub Form_Unload(Cancel As Integer)
 
     ' The form owns its HDC; do not release it using ReleaseDC.
     thisHDC = 0
-    hVBFormHwnd = 0
+    ' hVBFormHwnd = 0  ' Legacy API host only
 
     Unload menuForm
     Exit Sub
@@ -359,11 +359,11 @@ Public Sub InitialiseImageSurfacesFromXML()
 '    Dim sHOffset As String: sHOffset = vbNullString
 '    Dim sVOffset As String: sVOffset = vbNullString
     Dim sOpacity As String: sOpacity = vbNullString
-    Dim Width As Long: Width = 0
-    Dim Height As Long: Height = 0
+    Dim width As Long: width = 0
+    Dim height As Long: height = 0
     Dim hOffset As Long: hOffset = 0
     Dim vOffset As Long: vOffset = 0
-    Dim Opacity As Integer: Opacity = 0
+    Dim opacity As Integer: opacity = 0
     Dim someOpacity As Double: someOpacity = 0
     Dim xmlFileToLoad As String: xmlFileToLoad = vbNullString
     Dim pngFileToLoad As String: pngFileToLoad = vbNullString
@@ -398,7 +398,7 @@ Public Sub InitialiseImageSurfacesFromXML()
 
     ' The XML layers form one logical widget. Start at the original origin.
     If Not mGaugeCanvas Is Nothing Then Exit Sub
-    Set mGaugeCanvas = CreateCanvas(Root, GAUGE_CANVAS_NAME, 0, 0, _
+    Set mGaugeCanvas = CreateCanvas(root, GAUGE_CANVAS_NAME, 0, 0, _
                                     CLng(Val(windowWidth)), CLng(Val(windowHeight)), True)
 
     ' get the image values from the XML data, the num results should be non-zero
@@ -425,31 +425,31 @@ Public Sub InitialiseImageSurfacesFromXML()
             sWidth = node.selectSingleNode("@width").Text
             If sWidth <> "" Then
                 If InStr(sWidth, " px") Then
-                    Width = CLng(Left$(sWidth, (InStr(sWidth, " px") - 1)))
+                    width = CLng(Left$(sWidth, (InStr(sWidth, " px") - 1)))
                 Else
-                    Width = CLng(sWidth)
+                    width = CLng(sWidth)
                 End If
             Else
-                Width = 0
+                width = 0
             End If
             
             sHeight = node.selectSingleNode("@height").Text
             If sHeight <> "" Then
                 If InStr(sHeight, " px") Then
-                    Height = CLng(Left$(sHeight, (InStr(sHeight, " px") - 1)))
+                    height = CLng(Left$(sHeight, (InStr(sHeight, " px") - 1)))
                 Else
-                    Height = CLng(sHeight)
+                    height = CLng(sHeight)
                 End If
             Else
-                Height = 0
+                height = 0
             End If
             hOffset = CLng(node.selectSingleNode("@hOffset").Text)
             vOffset = CLng(node.selectSingleNode("@vOffset").Text)
-            Opacity = CInt(node.selectSingleNode("@opacity").Text) / 2.55
+            opacity = CInt(node.selectSingleNode("@opacity").Text) / 2.55
             
             On Error GoTo InitialiseImageSurfacesFromXML_Error
             
-            If Opacity > 0 Then ' only handles layers that have an opacity greater than 0 - need to note this for the future, this will cause a problem!
+            If opacity > 0 Then ' only handles layers that have an opacity greater than 0 - need to note this for the future, this will cause a problem!
             
                'add each current Layer path and surface object into the global ImageList collection (using LayerPath as the ImageKey)
                 pngFileToLoad = App.Path & "\Res\" & sSrc
@@ -460,7 +460,7 @@ Public Sub InitialiseImageSurfacesFromXML()
                         thisImageList.AddImage sName, pngFileToLoad
                         
                     ' create an image object and write it to the full screen bitmap
-                    Call addThisImage(GAUGE_CANVAS_NAME, sName, hOffset, vOffset, Width, Height, sName, Opacity, vbNullString, False)
+                    Call addThisImage(GAUGE_CANVAS_NAME, sName, hOffset, vOffset, width, height, sName, opacity, vbNullString, False)
                     
                 Else
                     MsgBox "Error, this PNG resource file seems to be missing " & pngFileToLoad
@@ -635,18 +635,12 @@ CreateImage_Error:
     Err.Raise errNumber, "CreateImage", errDescription
 End Function
 
-' Optional diagnostic; enable after initialisation, or during setup before
-' the first drag. Output is intended for a debugger with Debug.Print support.
-Public Sub TraceWidgetDrag(Optional ByVal enabled As Boolean = True)
-    If Not mInput Is Nothing Then mInput.TraceDragging = enabled
-End Sub
-
 Private Sub UnregisterImageEvents(ByVal img As cImageGDIP)
     Dim i As Long
     Dim eventHost As cImageEventHost
 
     If Not mEventHostCollection Is Nothing Then
-        For i = mEventHostCollection.Count To 1 Step -1
+        For i = mEventHostCollection.count To 1 Step -1
             Set eventHost = mEventHostCollection(i)
             If eventHost.bubblingEventImg Is img Then
                 Set eventHost.bubblingEventImg = Nothing
@@ -662,7 +656,7 @@ Public Sub RemoveVisual(ByVal visual As IVisual, _
     Dim rootVisual As IVisual
 
     If Not IsAttachedVisual(visual) Then Err.Raise 5, "RemoveVisual", "Visual is not in the tree"
-    Set rootVisual = Root
+    Set rootVisual = root
     If visual Is rootVisual Then Err.Raise 5, "RemoveVisual", "Cannot remove the root canvas"
 
     ' Stop capture before detaching the target or any of its descendants.
@@ -678,7 +672,7 @@ End Sub
 Private Sub UnregisterBranchEvents(ByVal branch As IVisual)
     Dim eventHost As cImageEventHost, i As Long
     If mEventHostCollection Is Nothing Then Exit Sub
-    For i = mEventHostCollection.Count To 1 Step -1
+    For i = mEventHostCollection.count To 1 Step -1
         Set eventHost = mEventHostCollection(i)
         If mEngine.IsInBranch(eventHost.bubblingEventImg, branch) Then
             Set eventHost.bubblingEventImg = Nothing
@@ -695,7 +689,7 @@ Public Sub CreateDemoWidget()
     If Not mDemoCanvas Is Nothing Then Exit Sub
     On Error GoTo CreateDemoWidget_Error
 
-    Set mDemoCanvas = CreateCanvas(Root, "Demo widget", 100, 100, 240, 120, True)
+    Set mDemoCanvas = CreateCanvas(root, "Demo widget", 100, 100, 240, 120, True)
     Set img = CreateImage(mDemoCanvas, "tardis", 0, 0, 120, 120, "tardis")
     Set img = CreateImage(mDemoCanvas, "player", 120, 0, 120, 120, "player")
     Call RedrawWidgets
@@ -723,10 +717,10 @@ Public Sub RemoveDemoWidget()
 End Sub
 
 Public Sub PrintVisualCounts()
-    If Root Is Nothing Then Exit Sub
-    Debug.Print "Root children: "; Root.ChildCount; _
-                "  Event hosts: "; mEventHostCollection.Count; _
-                "  Cached bitmaps: "; thisImageList.Count
+    If root Is Nothing Then Exit Sub
+    Debug.Print "Root children: "; root.ChildCount; _
+                "  Event hosts: "; mEventHostCollection.count; _
+                "  Cached bitmaps: "; thisImageList.count
 End Sub
 
 ' Stage 8C1: rotate only the demonstration TARDIS, not its Canvas.
@@ -740,8 +734,8 @@ Public Sub RotateDemoImage(ByVal degrees As Single, _
     Set img = mDemoCanvas.GetChild(1)
 
     If useCentre Then
-        img.RotationPointX = img.Width \ 2
-        img.RotationPointY = img.Height \ 2
+        img.RotationPointX = img.width \ 2
+        img.RotationPointY = img.height \ 2
     Else
         img.RotationPointX = 0
         img.RotationPointY = 0
@@ -769,8 +763,8 @@ Private Sub RotateCanvas(ByVal canvas As clsWidgetCanvas, _
     If canvas Is Nothing Then Exit Sub
 
     If useCentre Then
-        canvas.RotationPointX = canvas.Width \ 2
-        canvas.RotationPointY = canvas.Height \ 2
+        canvas.RotationPointX = canvas.width \ 2
+        canvas.RotationPointY = canvas.height \ 2
     Else
         canvas.RotationPointX = 0
         canvas.RotationPointY = 0
@@ -847,8 +841,8 @@ Public Sub ScaleDemoImage(ByVal factor As Single, _
     ' Validate the scale before changing the pivot.
     img.ScaleSize = factor
     If useCentre Then
-        img.RotationPointX = img.Width \ 2
-        img.RotationPointY = img.Height \ 2
+        img.RotationPointX = img.width \ 2
+        img.RotationPointY = img.height \ 2
     Else
         img.RotationPointX = 0
         img.RotationPointY = 0
@@ -862,8 +856,8 @@ Private Sub ScaleCanvas(ByVal canvas As clsWidgetCanvas, _
 
     canvas.ScaleSize = factor
     If useCentre Then
-        canvas.RotationPointX = canvas.Width \ 2
-        canvas.RotationPointY = canvas.Height \ 2
+        canvas.RotationPointX = canvas.width \ 2
+        canvas.RotationPointY = canvas.height \ 2
     Else
         canvas.RotationPointX = 0
         canvas.RotationPointY = 0
@@ -1041,10 +1035,10 @@ Public Sub AnimateDemoEffects(Optional ByVal durationMs As Long = 3000)
     Set img = visual
 
     ' Set a common centre pivot for each visual before starting the tracks.
-    mDemoCanvas.RotationPointX = mDemoCanvas.Width \ 2
-    mDemoCanvas.RotationPointY = mDemoCanvas.Height \ 2
-    img.RotationPointX = img.Width \ 2
-    img.RotationPointY = img.Height \ 2
+    mDemoCanvas.RotationPointX = mDemoCanvas.width \ 2
+    mDemoCanvas.RotationPointY = mDemoCanvas.height \ 2
+    img.RotationPointX = img.width \ 2
+    img.RotationPointY = img.height \ 2
     Call AnimateVisual(mDemoCanvas, vaLeft, 450, durationMs, vaEaseInOut)
     Call AnimateVisual(mDemoCanvas, vaTop, 180, durationMs, vaEaseInOut)
     Call AnimateVisual(mDemoCanvas, vaScaleSize, 0.75, durationMs, vaEaseOut)
@@ -1064,8 +1058,8 @@ Public Sub PuffDemoWidget(Optional ByVal durationMs As Long = 1000)
     If Not mDemoPuffScale Is Nothing Or Not mDemoPuffFade Is Nothing Then Exit Sub
     destinationScale = CSng(CDbl(mDemoCanvas.ScaleSize) * 1.7)
     On Error GoTo Puff_Error
-    mDemoCanvas.RotationPointX = mDemoCanvas.Width \ 2
-    mDemoCanvas.RotationPointY = mDemoCanvas.Height \ 2
+    mDemoCanvas.RotationPointX = mDemoCanvas.width \ 2
+    mDemoCanvas.RotationPointY = mDemoCanvas.height \ 2
     Set mDemoPuffScale = StartVisualAnimation(mDemoCanvas, vaScaleSize, destinationScale, durationMs, vaEaseOut)
     Set mDemoPuffFade = StartVisualAnimation(mDemoCanvas, vaOpacity, 0, durationMs, vaEaseOut)
     Call RequestWidgetRefresh
@@ -1080,20 +1074,20 @@ Puff_Error:
     Err.Raise errNumber, "PuffDemoWidget", errDescription
 End Sub
 
-Private Sub mDemoPuffScale_Finished(ByVal result As VisualAnimationResult, ByVal visual As IVisual)
-    Call HandleDemoPuffFinished(result, visual)
+Private Sub mDemoPuffScale_Finished(ByVal Result As VisualAnimationResult, ByVal visual As IVisual)
+    Call HandleDemoPuffFinished(Result, visual)
 End Sub
 
-Private Sub mDemoPuffFade_Finished(ByVal result As VisualAnimationResult, ByVal visual As IVisual)
-    Call HandleDemoPuffFinished(result, visual)
+Private Sub mDemoPuffFade_Finished(ByVal Result As VisualAnimationResult, ByVal visual As IVisual)
+    Call HandleDemoPuffFinished(Result, visual)
 End Sub
 
-Private Sub HandleDemoPuffFinished(ByVal result As VisualAnimationResult, ByVal visual As IVisual)
+Private Sub HandleDemoPuffFinished(ByVal Result As VisualAnimationResult, ByVal visual As IVisual)
     Dim demo As IVisual
-    Debug.Print "Puff track finished: "; result
+    Debug.Print "Puff track finished: "; Result
     If mDemoPuffScale Is Nothing Then Exit Sub
     If mDemoPuffFade Is Nothing Then Exit Sub
-    If result <> vaCompleted Then
+    If Result <> vaCompleted Then
         ' If one track is interrupted, stop the other. Keep current values.
         Call CancelAnimation(mDemoPuffScale)
         Call CancelAnimation(mDemoPuffFade)
@@ -1129,7 +1123,7 @@ Public Sub RestoreDemoPuff()
     Set mDemoPuffFade = Nothing
     If mDemoCanvas Is Nothing Then Exit Sub
     mDemoCanvas.ScaleSize = 1!
-    mDemoCanvas.Opacity = 100
+    mDemoCanvas.opacity = 100
     Call RequestWidgetRefresh
 End Sub
 
@@ -1150,13 +1144,13 @@ Public Sub CancelWatchedDemoAnimation()
     Call CancelAnimation(mDemoWatch)
 End Sub
 
-Private Sub mDemoWatch_Finished(ByVal result As VisualAnimationResult, ByVal visual As IVisual)
+Private Sub mDemoWatch_Finished(ByVal Result As VisualAnimationResult, ByVal visual As IVisual)
     Dim shouldReturn As Boolean
     shouldReturn = mWatchReturn
     mWatchReturn = False
-    Debug.Print "Watched Left result: "; result
+    Debug.Print "Watched Left result: "; Result
     Set mDemoWatch = Nothing
-    If result <> vaCompleted Or Not shouldReturn Then Exit Sub
+    If Result <> vaCompleted Or Not shouldReturn Then Exit Sub
     If Not IsAttachedVisual(visual) Then Exit Sub
     ' This creates a new track from within the completed track's event.
     Set mDemoWatch = StartVisualAnimation(visual, vaLeft, mWatchStart, mWatchDuration, vaEaseInOut)
@@ -1186,7 +1180,7 @@ Public Sub TestIndependentScheduler()
     On Error GoTo Test_Error
     Set engine = New cWidgetEngine
     Call engine.Initialise(thisImageList, "Scheduler test root", 300, 300)
-    Set canvas = engine.CreateCanvas(engine.Root, "Scheduler test canvas", 100, 0, 80, 80)
+    Set canvas = engine.CreateCanvas(engine.root, "Scheduler test canvas", 100, 0, 80, 80)
     Set scheduler = New cWidgetScheduler
     Call scheduler.Initialise(engine)
     If Not (Not scheduler.HasWork) Then Err.Raise 5, , "Initial idle state"
@@ -1210,19 +1204,19 @@ Public Sub TestIndependentScheduler()
     If Not (scheduler.HasWork) Then Err.Raise 5, , "Pending results must keep scheduler awake"
     Call scheduler.DispatchAnimationNotifications
     If Not (Not scheduler.HasWork) Then Err.Raise 5, , "Scheduler not idle after dispatch"
-    If Not ((first.Target Is Nothing)) Then Err.Raise 5, , "Replaced target not released"
-    If Not ((second.Target Is Nothing)) Then Err.Raise 5, , "Cancelled target not released"
-    If Not ((noOp.Target Is Nothing)) Then Err.Raise 5, , "Completed target not released"
+    If Not ((first.target Is Nothing)) Then Err.Raise 5, , "Replaced target not released"
+    If Not ((second.target Is Nothing)) Then Err.Raise 5, , "Cancelled target not released"
+    If Not ((noOp.target Is Nothing)) Then Err.Raise 5, , "Completed target not released"
     ' Failure recovery and shutdown must release live targets too.
     Set first = scheduler.StartVisualAnimation(canvas, vaLeft, 200, 2000)
     Call scheduler.AbortFrame
     If first.Result <> vaFailed Then Err.Raise 5, , "Failure result"
-    If Not (first.Target Is Nothing) Then Err.Raise 5, , "Failed target not released"
+    If Not (first.target Is Nothing) Then Err.Raise 5, , "Failed target not released"
     If scheduler.HasWork Then Err.Raise 5, , "Unexpected work after failure"
     Set second = scheduler.StartVisualAnimation(canvas, vaLeft, 300, 2000)
     Call scheduler.Shutdown
     If second.Result <> vaShutdown Then Err.Raise 5, , "Shutdown result"
-    If Not (second.Target Is Nothing) Then Err.Raise 5, , "Shutdown target not released"
+    If Not (second.target Is Nothing) Then Err.Raise 5, , "Shutdown target not released"
     If scheduler.HasWork Or scheduler.Ready Then Err.Raise 5, , "Scheduler not shut down"
     Call engine.Shutdown
     Debug.Print "Independent scheduler: all checks passed"
@@ -1236,17 +1230,17 @@ Test_Error:
 End Sub
 
 ' Read-only compatibility property: the engine owns the logical root.
-Public Property Get Root() As clsWidgetCanvas
-    Set Root = mRoot
+Public Property Get root() As clsWidgetCanvas
+    Set root = mRoot
 End Property
 
 Public Property Get WindowOpacity() As Long
     WindowOpacity = mWindowOpacity
 End Property
 
-Public Property Let WindowOpacity(ByVal value As Long)
-    If value < 0 Or value > 100 Then Err.Raise 5, "WindowOpacity", "Opacity must be 0 to 100"
-    mWindowOpacity = value
+Public Property Let WindowOpacity(ByVal Value As Long)
+    If Value < 0 Or Value > 100 Then Err.Raise 5, "WindowOpacity", "Opacity must be 0 to 100"
+    mWindowOpacity = Value
 End Property
 
 ' Visual.Refresh is a request on its own root, not a global redraw.
@@ -1288,17 +1282,17 @@ Public Sub TestIndependentSurface()
     framesBefore = mScheduledFrames
     Set engine = New cWidgetEngine
     Call engine.Initialise(thisImageList, "Offscreen root", 160, 160)
-    Set canvas = engine.CreateCanvas(engine.Root, "Offscreen canvas", 20, 20, 120, 120)
+    Set canvas = engine.CreateCanvas(engine.root, "Offscreen canvas", 20, 20, 120, 120)
     Set img = engine.CreateImage(canvas, "tardis", 0, 0, 120, 120, "Offscreen image")
     Set surface = New cWidgetSurface
     Call surface.Initialise(thisImageList, 0, 160, 160)
     If Not surface.Ready Then Err.Raise 5, , "Surface not ready"
-    Call surface.Render(engine.Root)
+    Call surface.Render(engine.root)
     img.Rotate = 45
     img.ScaleSize = 0.75
     Call img.Refresh
     Call canvas.Refresh
-    Call surface.Render(engine.Root)
+    Call surface.Render(engine.root)
     If mScheduler.FramePending <> pendingBefore Then Err.Raise 5, , "Offscreen refresh leaked to main host"
     If mScheduledFrames <> framesBefore Then Err.Raise 5, , "Main host rendered unexpectedly"
     Call surface.Shutdown
@@ -1329,17 +1323,17 @@ Public Sub RequestDemoImageRefresh()
 End Sub
 
 ' Stage 8E4: switch between the two opacity mechanisms on the same gauge.
-Public Sub SetGaugeCompositeOpacity(ByVal enabled As Boolean, Optional ByVal opacity As Long = 50)
+Public Sub SetGaugeCompositeOpacity(ByVal Enabled As Boolean, Optional ByVal opacity As Long = 50)
     If mGaugeCanvas Is Nothing Then Err.Raise 5, , "Gauge not created"
-    mGaugeCanvas.Opacity = opacity
-    mGaugeCanvas.CompositeOpacity = enabled
+    mGaugeCanvas.opacity = opacity
+    mGaugeCanvas.CompositeOpacity = Enabled
     Call RedrawWidgets
 End Sub
 
-Public Sub SetDemoCompositeOpacity(ByVal enabled As Boolean, Optional ByVal opacity As Long = 50)
+Public Sub SetDemoCompositeOpacity(ByVal Enabled As Boolean, Optional ByVal opacity As Long = 50)
     If mDemoCanvas Is Nothing Then Err.Raise 5, , "Demo widget not created"
-    mDemoCanvas.Opacity = opacity
-    mDemoCanvas.CompositeOpacity = enabled
+    mDemoCanvas.opacity = opacity
+    mDemoCanvas.CompositeOpacity = Enabled
     Call RedrawWidgets
 End Sub
 

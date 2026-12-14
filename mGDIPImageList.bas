@@ -71,8 +71,6 @@ Public Declare Function GdipDisposeImage Lib "gdiplus" _
     (ByVal image As Long) As Long
 
 Private Declare Function GdipCreateHBITMAPFromBitmap Lib "gdiplus" (ByVal bitmap As Long, ByRef hbmReturn As Long, ByVal background As Long) As Long
-Private Declare Function CreateStreamOnHGlobal Lib "ole32" (ByVal hGlob&, ByVal fDeleteOnRelease As Long, ppstm As stdole.IUnknown) As Long
-Private Declare Function GdipLoadImageFromStream Lib "gdiplus" (ByVal pStream As Long, image As Long) As Long
 Private Declare Function GdipGetImageWidth Lib "GdiPlus.dll" (ByVal image As Long, Width As Long) As Long
 Private Declare Function GdipGetImageHeight Lib "GdiPlus.dll" (ByVal image As Long, Height As Long) As Long
 Private Declare Function GdipCreateBitmapFromScan0 Lib "gdiplus" (ByVal dx As Long, ByVal dy As Long, ByVal Stride As Long, ByVal PixelFormat As Long, ByVal pScanData As Long, image As Long) As Long
@@ -604,216 +602,111 @@ End Function
 '---------------------------------------------------------------------------------------
 '
 Private Function createGdipBitmap(SrcImg As Long, dxSrc As Long, dySrc As Long, dxDst As Long, dyDst As Long, Opacity As Integer) As Long
-    Dim img As Long: img = 0
-    Dim Ctx As Long: Ctx = 0
-    Dim imgQuality As Long: imgQuality = 0
-    Dim SmoothingMode As Long: SmoothingMode = 0
-    Dim imgAttr As Long: imgAttr = 0
+    Dim img As Long, Ctx As Long, imgAttr As Long
     Dim clrMatrix As ColorMatrix
-    Dim graMatrix As ColorMatrix
-    Dim sImageQuality As String: sImageQuality = vbNullString
+    Dim status As Long, errNumber As Long, errDescription As String
 
-    On Error GoTo createGdipBitmap_Error
+    On Error GoTo Failed
 
-    imgAttr = &H11
-    sImageQuality = "2"
-    
-    'Setup the transformation matrix for alpha adjustment used in GdipSetImageAttributesColorMatrix below
-    clrMatrix.m(0, 0) = 1
-    clrMatrix.m(1, 1) = 1
-    clrMatrix.m(2, 2) = 1
-    clrMatrix.m(3, 3) = 1 * Opacity / 100 ' 0.5 'Alpha transform (50%) ' cairo_image_surface_create_for_data (BGRA = alpha)
-    clrMatrix.m(4, 4) = 1
+    If SrcImg = 0 Or dxSrc <= 0 Or dySrc <= 0 Or dxDst <= 0 Or dyDst <= 0 Then _
+        Err.Raise 5, "createGdipBitmap", "Invalid bitmap dimensions or source"
+    If Opacity < 0 Or Opacity > 100 Then Err.Raise 5, "createGdipBitmap", "Opacity must be 0 to 100"
+    If CDbl(dxDst) * 4# > 2147483647# Then Err.Raise 6, "createGdipBitmap", "Stride exceeds Long range"
 
-    ' Use the existing buffer pCairoBuf that has (iRenderWidth * iRenderHeight * 4) bytes, 4 bytes per pixel for ARGB32 and zero row padding
-    ' cairo_surface_t *pSurface = cairo_image_surface_create_for_data(pCairoBuf, CAIRO_FORMAT_ARGB32, iRenderWidth, iRenderHeight, (iRenderWidth * 4))
+    ' Preserve the original PARGB format, quality settings and colour matrix.
+    clrMatrix.m(0, 0) = 1!
+    clrMatrix.m(1, 1) = 1!
+    clrMatrix.m(2, 2) = 1!
+    clrMatrix.m(3, 3) = CSng(CDbl(Opacity) / 100#)
+    clrMatrix.m(4, 4) = 1!
 
-    ' set the image quality and smoothing mode
-    If sImageQuality = "0" Then
-        imgQuality = &H1 '    ipmNearestNeighbor = &H5
-        SmoothingMode = SmoothingModeNone
-    End If
-    If sImageQuality = "1" Then
-        imgQuality = &H6 '    ipmHighQualityBiLinear = &H6
-        SmoothingMode = SmoothingModeHighSpeed
-    End If
-    If sImageQuality = "2" Then
-        imgQuality = &H7 '    ipmHighQualityBicubic = &H7
-        SmoothingMode = SmoothingModeHighQuality
-    End If
-    
-    'Creates an alpha RGB GDIP Bitmap object, ie. a surface (img) based on an array of bytes along with the destination size and format information img is the pointer to that bitmap object
-    Call GdipCreateBitmapFromScan0(dxDst, dyDst, dxDst * 4, PixelFormat32bppPARGB, 0, img) ' Cairo.CreateSurface & Set_Device_Offset
-    
-    If img Then
-        createGdipBitmap = img ' set the return value to the bitmap object at this point, we still have more to do to it.
-        
-        'Creates a Graphics object hw context - ctx, that is now associated with an Image bitmap object (surface).
-        Call GdipGetImageGraphicsContext(img, Ctx)
-    Else
-        Err.Raise vbObjectError, , "unable to create scaled Img-Resource"
-    End If
-    
-    ' now the hw context has been associated with the returned gdip bitmap, we can make changes to the context
-    If Ctx Then
-        ' set the quality of the context using three GDIP functions
-        Call GdipSetPixelOffsetMode(Ctx, 3)            '     4=Half, 3=None
-        Call GdipSetInterpolationMode(Ctx, imgQuality) ' three levels of quality
-        Call GdipSetSmoothingMode(Ctx, SmoothingMode)  '          ditto
-        
-        ' Sets the compositing quality of this Graphics object when alpha blended. Speed vs quality. Used in conjunction with GdipSetCompositingMode
-        'Call GdipSetCompositingQuality(Ctx, CompositingQualityHighQuality)  ' CompositingQualityHighSpeed
-                                
-        'Create storage for the image attributes struct used below
-        Call GdipCreateImageAttributes(imgAttr)
+    Call CheckImageLoadStatus(GdipCreateBitmapFromScan0(dxDst, dyDst, dxDst * 4, PixelFormat32bppPARGB, 0, img), "Allocate resized bitmap")
+    Call CheckImageLoadStatus(GdipGetImageGraphicsContext(img, Ctx), "Create resize Graphics")
+    Call CheckImageLoadStatus(GdipSetPixelOffsetMode(Ctx, 3), "Set pixel offset")
+    Call CheckImageLoadStatus(GdipSetInterpolationMode(Ctx, 7), "Set high-quality bicubic interpolation")
+    Call CheckImageLoadStatus(GdipSetSmoothingMode(Ctx, SmoothingModeHighQuality), "Set smoothing")
+    Call CheckImageLoadStatus(GdipCreateImageAttributes(imgAttr), "Create resize attributes")
+    Call CheckImageLoadStatus(GdipSetImageAttributesColorMatrix(imgAttr, ColorAdjustTypeBitmap, 1, clrMatrix, ByVal 0&, ColorMatrixFlagsDefault), "Set resize colour matrix")
+    Call CheckImageLoadStatus(GdipDrawImageRectRectI(Ctx, SrcImg, 0, 0, dxDst, dyDst, 0, 0, dxSrc, dySrc, 2, imgAttr, 0, 0), "Draw resized bitmap")
 
-        'Setup the image attributes into imgAttr struct using the transformation matrix and the enum values, ColorAdjustTypeBitmap and ColorMatrixFlagsDefault
-        Call GdipSetImageAttributesColorMatrix(imgAttr, ColorAdjustTypeBitmap, 1, clrMatrix, graMatrix, ColorMatrixFlagsDefault)
+    status = GdipDisposeImageAttributes(imgAttr)
+    If status = 0 Then imgAttr = 0
+    Call CheckImageLoadStatus(status, "Release resize attributes")
+    status = GdipDeleteGraphics(Ctx)
+    If status = 0 Then Ctx = 0
+    Call CheckImageLoadStatus(status, "Release resize Graphics")
+    createGdipBitmap = img
+    Exit Function
 
-        ' draw the loaded source image scaled onto a generated image to the desired scale with the above image quality and opacity attributes
-        If SrcImg <> 0 Then
-            GdipDrawImageRectRectI Ctx, SrcImg, 0, 0, dxDst, dyDst, 0, 0, dxSrc, dySrc, 2, imgAttr, 0, 0 ' Cairo.Cairo_Surface /  cairo_image_surface_create_for_data (BGRA = alpha)
-            ' Set CC = Cairo.CreateSurface(Me.ScaleWidth, Me.ScaleHeight).CreateContext ' sample code reference
-        End If
-        
-        ' the image has now been drawn so we can now delete the now unwanted graphics context
-        Call GdipDeleteGraphics(Ctx) ' cairo_destroy(cr) &  'cairo_surface_destroy(surface)
-    End If
-
-   On Error GoTo 0
-   Exit Function
-
-createGdipBitmap_Error:
-
-    MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure createGdipBitmap of BAS Module mGDIPImageList"
+Failed:
+    errNumber = Err.Number
+    errDescription = Err.Description
+    If imgAttr <> 0 Then status = GdipDisposeImageAttributes(imgAttr)
+    If Ctx <> 0 Then status = GdipDeleteGraphics(Ctx)
+    If img <> 0 Then status = GdipDisposeImage(img)
+    Err.Raise errNumber, "createGdipBitmap", errDescription
 End Function
 
+Private Sub CheckImageLoadStatus(ByVal status As Long, ByVal operation As String)
+    If status <> 0 Then Err.Raise vbObjectError + 2090, "GDI+ image loading", operation & ": GDI+ status " & status
+End Sub
 
+' Stage 8F: the decoder receives a Unicode filename, not an arbitrary Byte-array pointer.
+' The independent resized bitmap is the only image retained by the caller.
+Private Function LoadScaledFileBitmap(ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, ByVal ImageOpacity As Integer) As Long
+    Dim img As Long, picBitmap As Long, dx As Long, dy As Long
+    Dim status As Long, errNumber As Long, errDescription As String
 
-'---------------------------------------------------------------------------------------
-' Procedure : resizeAndLoadImgToDict
-' Author    : beededea
-' Date      : 07/04/2020
-' Purpose   : read the file as a series of bytes
-'             Creates a stream object stored in global memory using the location address of the variable where the data resides
-'             Creates a GDI+ Image object based on the stream, using GdipLoadImageFromStream
-'             Finally, uses a function GdipCreateBitmapFromScan0 to both create and resize the image.
-'---------------------------------------------------------------------------------------
-'
-Public Sub resizeAndLoadImgToDict(ByRef thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer)
+    On Error GoTo Failed
 
-    Dim thisKey As String: thisKey = 0
-    Dim encoderCLSID As CLSID
-    Dim bytesFromFile() As Byte
-    Dim Strm As stdole.IUnknown
-    Dim img As Long: img = 0
-    Dim dx As Long: dx = 0
-    Dim dy As Long: dy = 0
-    Dim picBitmap As Long: picBitmap = 0
-
-    On Error GoTo resizeAndLoadImgToDict_Error
-        
-    ' Get the CLSID of the PNG encoder
-    Call GetEncoderClsid("image/png", encoderCLSID)
-    
-    ' uses an extracted function from Olaf Schmidt's code from gdiPlusCacheCls to read the file as a series of bytes
-    bytesFromFile = ReadBytesFromFile(strFilename)
-
-    ' creates a stream object stored in global memory using the location address of the variable where the data resides, Olaf Schmidt
-    Call CreateStreamOnHGlobal(VarPtr(bytesFromFile(0)), 0, Strm)
-    
-    ' Creates a GDI+ Image object based on the stream, loads it into img - Olaf Schmidt
-    Call GdipLoadImageFromStream(ObjPtr(Strm), img)       ' cairo_image_surface_create_from_png (const char *filename);
-    If img = 0 Then Err.Raise vbObjectError, , "Could not load image " & strFilename & " with GDIPlus"
-
-    'GDI+ API to determine image dimensions, Olaf Schmidt
-    Call GdipGetImageWidth(img, dx) ' cairo_image_surface_get_width ' the width of the surface in pixels.
-    If Width <= 0 Then Width = dx ' if no supplied width then use the original width
-    
-    Call GdipGetImageHeight(img, dy) ' cairo_image_surface_get_height ()
+    Call CheckImageLoadStatus(GdipCreateBitmapFromFile(StrPtr(strFilename), img), "Open " & strFilename)
+    Call CheckImageLoadStatus(GdipGetImageWidth(img, dx), "Read source width")
+    Call CheckImageLoadStatus(GdipGetImageHeight(img, dy), "Read source height")
+    If Width <= 0 Then Width = dx
     If Height <= 0 Then Height = dy
-        
-    ' create a scaled GDI+ bitmap of the image surface using GdipCreateBitmapFromScan0 and context quality attributes
     picBitmap = createGdipBitmap(img, dx, dy, Width, Height, ImageOpacity)
+    status = GdipDisposeImage(img)
+    If status = 0 Then img = 0
+    Call CheckImageLoadStatus(status, "Release file-backed bitmap")
+    LoadScaledFileBitmap = picBitmap
+    Exit Function
 
-    'override any key
+Failed:
+    errNumber = Err.Number
+    errDescription = Err.Description
+    If img <> 0 Then status = GdipDisposeImage(img)
+    If picBitmap <> 0 Then status = GdipDisposeImage(picBitmap)
+    Err.Raise errNumber, "LoadScaledFileBitmap", errDescription
+End Function
+
+' Retain the original public entry points; the old stream implementation is archived.
+Public Sub resizeAndLoadImgToDict(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer)
+    Dim thisKey As String, picBitmap As Long, status As Long
+    Dim errNumber As Long, errDescription As String
+
+    On Error GoTo Failed
     If fullStringKey = "" Then
-        ' create a unique key string
         thisKey = Key
     Else
         thisKey = fullStringKey
     End If
-    
-    ' add the bitmap to the dictionary collection
-    If thisDictionary.Exists(thisKey) Then
-        thisDictionary.Remove thisKey
-    End If
+    ' A cached bitmap can be borrowed by live visuals; never replace it silently.
+    If thisDictionary.Exists(thisKey) Then Err.Raise 457, "resizeAndLoadImgToDict", "Key already exists"
+    picBitmap = LoadScaledFileBitmap(strFilename, Width, Height, ImageOpacity)
     thisDictionary.Add thisKey, picBitmap
+    picBitmap = 0 ' ownership transferred to image list
+    Exit Sub
 
-   On Error GoTo 0
-   Exit Sub
-
-resizeAndLoadImgToDict_Error:
-
-    MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure resizeAndLoadImgToDict with this file - " & strFilename & " of BAS Module mGDIPImageList"
-        
+Failed:
+    errNumber = Err.Number
+    errDescription = Err.Description
+    If picBitmap <> 0 Then status = GdipDisposeImage(picBitmap)
+    Err.Raise errNumber, "resizeAndLoadImgToDict", errDescription
 End Sub
 
-
-'---------------------------------------------------------------------------------------
-' Procedure : loadResizeGDIPImage
-' Author    : beededea
-' Date      : 14/02/2026
-' Purpose   : read the file as a series of bytes
-'             Creates a stream object stored in global memory using the location address of the variable where the data resides
-'             Creates a GDI+ Image object based on the stream, using GdipLoadImageFromStream
-'             Finally, uses a function GdipCreateBitmapFromScan0 to both create and resize the image.
-'---------------------------------------------------------------------------------------
-'
-Public Function loadResizeGDIPImage(ByRef thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer) As Long
-
-    Dim thisKey As String: thisKey = 0
-    Dim encoderCLSID As CLSID
-    Dim bytesFromFile() As Byte
-    Dim Strm As stdole.IUnknown
-    Dim img As Long: img = 0
-    Dim dx As Long: dx = 0
-    Dim dy As Long: dy = 0
-    Dim picBitmap As Long: picBitmap = 0
-
-    On Error GoTo loadResizeGDIPImage_Error
-        
-    ' Get the CLSID of the PNG encoder
-    Call GetEncoderClsid("image/png", encoderCLSID)
-    
-    ' uses an extracted function from Olaf Schmidt's code from gdiPlusCacheCls to read the file as a series of bytes
-    bytesFromFile = ReadBytesFromFile(strFilename)
-
-    ' creates a stream object stored in global memory using the location address of the variable where the data resides, Olaf Schmidt
-    Call CreateStreamOnHGlobal(VarPtr(bytesFromFile(0)), 0, Strm)
-    
-    ' Creates a GDI+ Image object based on the stream, loads it into img - Olaf Schmidt
-    Call GdipLoadImageFromStream(ObjPtr(Strm), img)       ' cairo_image_surface_create_from_png (const char *filename);
-    If img = 0 Then Err.Raise vbObjectError, , "Could not load image " & strFilename & " with GDIPlus"
-
-    'GDI+ API to determine image dimensions, Olaf Schmidt
-    Call GdipGetImageWidth(img, dx) ' cairo_image_surface_get_width ' the width of the surface in pixels.
-    If Width <= 0 Then Width = dx ' if no supplied width then use the original width
-    
-    Call GdipGetImageHeight(img, dy) ' cairo_image_surface_get_height ()
-    If Height <= 0 Then Height = dy
-        
-    ' create a scaled GDI+ bitmap of the image surface using GdipCreateBitmapFromScan0 and context quality attributes
-    picBitmap = createGdipBitmap(img, dx, dy, Width, Height, ImageOpacity)
-    
-    loadResizeGDIPImage = picBitmap ' return
-
-    On Error GoTo 0
-    Exit Function
-
-loadResizeGDIPImage_Error:
-
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure loadResizeGDIPImage of Module mGDIPImageList"
+' Compatibility entry point used by the experimental TB image list (not in the 8F build).
+Public Function loadResizeGDIPImage(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer) As Long
+    loadResizeGDIPImage = LoadScaledFileBitmap(strFilename, Width, Height, ImageOpacity)
 End Function
 
 '---------------------------------------------------------------------------------------

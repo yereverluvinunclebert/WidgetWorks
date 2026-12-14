@@ -459,136 +459,7 @@ End Function
 ' Purpose   : draw a PNG image with a transparent background using Cairo only, no GDI+
 '---------------------------------------------------------------------------------------
 '
-Public Sub drawAlphaPngCairo(thisHDC As Long, ByVal hwnd As Long, ByVal sPngPath As String, ByVal x As Long, ByVal y As Long)
-    Dim Width As Long
-    Dim Height As Long
-    
-    Dim surfImg As Long, cr As Long, surfPng As Long
-    Dim dataPtr As Long
-    Dim bmi As BITMAPINFO
-    Dim blend As BLENDFUNCTION
-    Dim hdc As Long, memDC As Long, hBmp As Long, hOldBmp As Long
-
-    On Error GoTo drawAlphaPngCairo_Error
-    
-    gSngOpacity = 1
-
-    ' create a Cairo surface from an on-disc PNG
-    surfPng = cairo_image_surface_create_from_png(sPngPath)
-    If surfPng = 0 Then Exit Sub
-
-    Width = cairo_image_surface_get_width(surfPng)
-    Height = cairo_image_surface_get_height(surfPng)
-
-    ' Draw the PNG on an intermediate offscreen ARGB Cairo surface that supports alpha (offscreen buffer).
-
-    ' a Cairo-Image-Surface is something like an allocated InMemory-Bitmap (a hDIB)
-    ' surfImg = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height)
-    
-    ' ^^^^^^^^^^^^^^^^^^^^^^^^
-    ' the above Cairo function does not work and I believe this is the reason why the logic overall does not work
-    
-    ' create a Cairo surface that writes directly to a hardware device context
-    surfImg = cairo_win32_surface_create(thisHDC) '  RichClient equivalent Set Srf = Cairo.CreateSurface(200, 100, ImageSurface) or GdipCreateFromHDC
-    ' although this places a surface on the current Dc I think this is incorrect, should be using cairo_image_surface_create from RC
-    
-    ' create a Cairo context for issuing drawing commands on the surface, in this case we aren't doing any drawing just painting using a PNG
-    ' a context is something akin to a hDC in GDI unlike in GDI, where we would Select a Bitmap into a hDC first.
-    ' we can create such a Cairo context anytime from any Surface
-    cr = cairo_create(surfImg)
-        
-'    cairo_select_font_face cr, "segoe", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD
-'    cairo_set_font_size cr, 32#
-'    cairo_set_source_rgba cr, 0#, 0#, 1#, 0.3
-'    cairo_move_to cr, 10#, 50#
-'    cairo_show_text cr, "TARDIS"
-
-'    cairo_translate cr, X, Y
-'    cairo_rotate cr, M_PI / 4
-'    cairo_scale cr, 1 / Sqr(2), 1 / Sqr(2)
-'    cairo_translate cr, -X, -Y
-'
-'    ' set the cairo context using the surface on the form at a defined position, in this case top/left
-    cairo_set_source_surface cr, surfPng, 0, 0
-
-    ' Paint the PNG (preserves alpha)
-    cairo_paint_with_alpha cr, gSngOpacity '   CC.Paint with alpha
-    'cairo_paint cr
-
-    ' Get pointer to pixel buffer
-'    dataPtrPixelBuffer = cairo_image_surface_get_data(surfImg)
-'
-'    ' Copy Cairo ARGB pixel buffer into HBITMAP compatible DDB hBmpMemory (usually has better GDI performance than a DIB as used in Steamydock)
-'    Call SetDIBits(dcMemory, hBmpMemory, 0, Height, ByVal dataPtrPixelBuffer, bmpInfo, 0) '*  in SD, an equivalent of GdipCreateFromHDC used within createNewGDIPBitmap?
-'
-'    ' tasks to tidy up, Cairo image, context and surface
-'    cairo_destroy cr
-'    cairo_surface_destroy surfImg
-'    cairo_surface_destroy surfPng
-
-    ' Prepare GDI structures
-    
-    ' A handle to the Device Context (HDC) is obtained before output is written and then released after elements have been written.
-    ' Get a device context compatible with the screen
-
-    'hDC = Me.hDC
-    'memDC = CreateCompatibleDC(thisHDC)
-    
-    ' create a compatible bitmap and return a handle, bmpMemory, providing it a handle to device context allocated memory previously created with CreateCompatibleDC,
-    ' providing size information in bmpInfo and setting any attributes to the new bitmap
-    'hBmp = CreateCompatibleBitmap(thisHDC, Width, Height)
-    
-    ' Make the device context use the bitmap.
-    'hOldBmp = SelectObject(memDC, hBmp)
-
-'    With bmi.bmiHeader
-'        .biSize = Len(bmi.bmiHeader)
-'        .biWidth = Width
-'        .biHeight = -Height
-'        .biPlanes = 1
-'        .biBitCount = 32
-'        .biCompression = BI_RGB
-'    End With
-
-    ' Copy Cairo ARGB buffer into HBITMAP
-    'Call SetDIBits(memDC, hBmp, 0, Height, ByVal dataPtr, bmi, 0)
-
-    
-    ' use the source image's alpha channel for blending characteristics for opacity
-'    blend.BlendOp = AC_SRC_OVER
-'    blend.SourceConstantAlpha = 255
-'    blend.AlphaFormat = AC_SRC_ALPHA
-    
-    
-    ' AlphaBlend() performs proper per-pixel alpha blending with the window’s background.
-    
-    ' Alpha blend onto window
-    'Call AlphaBlend(hDC, X, Y, Width, Height, memDC, 0, 0, Width, Height, VarPtr(blend))
-        
-    'blit the buffer to the window’s HDC with per-pixel alpha blending.
-'    Call AlphaBlend(thisHDC, 100, 100, 1000, 1000, thisHDC, 0, 0, 1000, 1000, VarPtr(funcBlend32bpp))
-
-    ' or updatelayeredwindow
-
-    ' delete temporary objects
-'    Call SelectObject(memDC, hOldBmp)
-'    Call DeleteObject(hBmp)
-'    Call DeleteDC(memDC)
-'    Call ReleaseDC(hWnd, hDC)
-
-    ' tasks to tidy up, Cairo image, context and surface
-    cairo_destroy cr
-    cairo_surface_destroy surfImg
-    cairo_surface_destroy surfPng
-
-
-    On Error GoTo 0
-    Exit Sub
-
-drawAlphaPngCairo_Error:
-
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure drawAlphaPngCairo of Form frmMain"
-End Sub
+' Experimental drawAlphaPngCairo is retained in legacy-not-in-project/modMain.bas.
 
 
 
@@ -633,3 +504,8 @@ Public Sub RedrawWidgets(Optional ByVal raiseOnError As Boolean = False)
     Call fullScreenForm.RedrawWidgets(raiseOnError)
 End Sub
 
+
+' Stage 8F: normal host shutdown, independent of the API window experiment.
+Public Sub thisForm_Unload()
+    Unload fullScreenForm
+End Sub

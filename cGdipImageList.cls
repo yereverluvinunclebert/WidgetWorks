@@ -77,17 +77,9 @@ Private mCol As Collection ' a standard VB6/TB-style internal collection to enab
 ' Declarations for the scripting.dictionary replacement START
 '-----------------------------------------------------------
 
-Private Type JustMyUDT
-    dict As Dictionary
-End Type
-
-#Const x64StackIssues = ((Mac = 0) And Win64 And (TWINBASIC = 0))
-
-'#If TWINBASIC Then
-'    Private mDict As Collection ' std TB collection
-'#Else
-    Private mDict As Dictionary ' scripting.dictionary
-'#End If
+' Stage 8F: retain one Dictionary contract in both VB6 and twinBASIC.
+' The native Collection has a different Add/Keys/RemoveAll contract.
+Private mDict As Dictionary
 '-----------------------------------------------------------
 ' Declarations for the scripting.dictionary replacements END
 '-----------------------------------------------------------
@@ -187,10 +179,10 @@ End Property
 ' Purpose   : Obtain the current count of items in the dictionary
 '---------------------------------------------------------------------------------------
 '
-Public Property Get count() As Long
+Public Property Get Count() As Long
     On Error GoTo Count_Error
 
-    count = mDict.count
+    Count = mDict.Count
 
     On Error GoTo 0
     Exit Property
