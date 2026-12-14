@@ -49,13 +49,10 @@ Each layer image is now identified via hit-testing and a click through any trans
 - True Canvas compositing — tested.
 - VB6 compatibility — established.
 - TwinBASIC Win32 compatibility — established.
+- TwinBasic 64bit compatibility — established.
 
 Current tasks:
 
-- Test TwinBasic version working using a dictionary.
-- Raise any bugs found in TwinBasic.
-- Implement workarounds for TwinBasic.
-- TwinBasic 64bit migration.
 - Migrate to native collections for VB6 and TwinBasic.
 - Implement simplePSD parser as an option to the XML reader.
 - Document user guide.
