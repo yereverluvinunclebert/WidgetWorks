@@ -1,0 +1,90 @@
+WidgetWorks 8G5 - combined source candidate
+===========================================
+One VBP and one set of 19 source files for:
+  VB6 Win32 (original declarations; no WinDevLib)
+  twinBASIC Win32 (WinDevLib 9.5.778.0)
+  twinBASIC Win64 (WinDevLib 9.5.778.0)
+
+Keep the tested 8F VB6, 8G2 WDL32 and 8G3 WDL64 projects separately.
+The 8G5 archive is a new candidate, not a tested executable or a twinproj.
+It reconstructs the sources from the supplied 8F-final and 8G3 archives
+and Dean's reported windowLngReturn LongPtr correction and Win64 startup
+permission. It cannot include other edits made only in the local VFS.
+
+Preparation
+-----------
+Extract to a fresh directory. Copy the existing tardis.png, player.png
+and complete Res folder from your working project. Only the original
+Res/CPUimagesXML.xml was available; PNG resources are NOT in this archive.
+Use WidgetWorks8G5.vbp. The project contains no experimental modWindowAPI,
+Cairo DLL or RC6 dependency. The existing MSXML6 reference is retained.
+
+Test A - VB6 Win32
+------------------
+Open WidgetWorks8G5.vbp in VB6. No WDL and no special conditional constants.
+The default undefined TWINBASIC constant selects the legacy declarations.
+Compile, start, exercise the widgets and normal shutdown. The new common
+startup trace should identify VB6 Win32; WDL layout checks are skipped.
+
+Test B - twinBASIC Win32
+-----------------------
+Open/import the SAME VBP as a separate twinBASIC project.
+IMPORTANT: DOWNLOAD / ATTACH WINDEVLIB 9.5.778.0 AGAIN!
+The VBP cannot carry the TwinBASIC package reference. Use IDE BETA 1060
+and save the project as WidgetWorks-8G5-combined.twinproj. The built-in
+TWINBASIC constant selects WDL; do not manually override it. Select Win32.
+Build and run. Check LongPtr=4; startup input=16; BitmapData=24.
+
+Test C - twinBASIC Win64
+-----------------------
+Use the same saved twinproj and switch the target to Win64. No additional
+WDL download should be needed when switching platform within that project.
+Build and run. The temporary 8G3 Win64 execution guard has been removed.
+Check LongPtr=8; startup input=24; BitmapData=32; Scan0 offset=16;
+Reserved offset=24; Dictionary sentinel round trip. All layout checks
+must pass. The successful 8G3 Win64 startup does not certify this merge.
+
+Regression tests on EACH target
+-------------------------------
+After normal startup (2 initial images; 3 root children and 17 cached
+images using original resources), run in the IDE:
+    Call fullScreenForm.TestIndependentScheduler
+    Call fullScreenForm.TestIndependentSurface
+    Call fullScreenForm.TestCompositeOpacity
+All three should pass, including the fourteen pixel checks. Inherited
+overlap alpha 191 or 192 is within the existing tolerance. Exercise
+ordinary buttons, transparent hit testing, drag passive layers, nested
+transforms, rotation/scale, composited opacity, animations, and exit
+normally with/without animation. Do not use IDE Stop while subclassed.
+Test both compiled EXEs and IDE execution where possible. Optional
+StdPicture, encoder and HBitmapFromPicture helpers still require tests
+if used. Do not declare this stage complete until all three targets pass.
+
+What changed
+------------
+* #If TWINBASIC Then selects pointer-sized declarations and WDL calls.
+  The alternative selects the tested 8F VB6 Long declarations and calls.
+* #If Win64 Then remains only where native bitness matters (WNDPROC,
+  sign extraction, layouts, pointer sentinel, legacy helper structure
+  sizes). These TB-only expressions are not active in VB6.
+* windowLngReturn is LongPtr in TB, Long in VB6. The three explicit
+  WDL scan0 ByVal vbNullPtr arguments are retained; VB6 retains its
+  already-ByVal native declaration and zero argument. WDL-specific RECTF,
+  POINTF, SIZE and UpdateLayeredWindow forms are retained on the TB side.
+* Common startup checkpoints now print on VB6 as well. The original VB6
+  RedrawWidgets call is unchanged; TB retains error-propagating True.
+* No new engine features, no Dictionary changes, no new native collection
+  conversion. Geometry, animation, event policy and compositing are shared.
+* Removed comparison-only commented WDL declarations; restored original
+  VB6 declarations in active conditional branches. Experimental Cairo
+  globals retained. No complete duplicate engine implementation.
+
+Validation and limitations
+--------------------------
+See VALIDATION.txt and 8G3-to-8G5.diff. Static comparison of selected
+active statements against the two source baselines passed for all three
+configurations. This is a source selection simulation, NOT a VB6 or TB
+compiler. Actual compilation and runtime testing remain necessary. The
+local twinproj and PNGs were not available. No unreported local edits
+were assumed. The 8G3 source was already built and run by Dean after
+reported fixes; the combined source has not yet been compiled here.

@@ -68,7 +68,6 @@ Option Explicit
 ' Win32 / GDI
 ' ===========================
 
-
 Private mCol As Collection ' a standard VB6/TB-style internal collection to enable external enumeration ie. For Each img In gdipImageList
 
 'Private mDict As Object ' You will need a project reference to the Scripting.Dictionary
@@ -192,7 +191,6 @@ Count_Error:
      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Count of Class Module cGdipImageList"
 End Property
 
-
 '---------------------------------------------------------------------------------------
 ' Procedure : ImageWidth
 ' Author    : beededea
@@ -231,7 +229,6 @@ ImageWidth_Error:
 
      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure ImageWidth of Class Module cGdipImageList"
 End Property
-
 
 '---------------------------------------------------------------------------------------
 ' Procedure : ImageHeight
@@ -272,7 +269,6 @@ ImageHeight_Error:
 
      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure ImageHeight of Class Module cGdipImageList"
 End Property
-
 
 '---------------------------------------------------------------------------------------
 ' Procedure : ImageOpacity
@@ -399,7 +395,11 @@ End Sub
 ' Returns   : GpBitmap (NOT HBITMAP)
 '---------------------------------------------------------------------------------------
 '
+#If TWINBASIC Then
+Public Function GetImage(ByVal Key As String) As LongPtr
+#Else
 Public Function GetImage(ByVal Key As String) As Long
+#End If
     On Error GoTo GetImage_Error
 
     If Not mDict.Exists(Key) Then Err.Raise 5, , "Image key not found"
@@ -448,7 +448,11 @@ End Sub
 '---------------------------------------------------------------------------------------
 '
 Public Function Picture(ByVal Key As String) As StdPicture
+#If TWINBASIC Then
+    Dim gpImage As LongPtr: gpImage = 0
+#Else
     Dim gpImage As Long: gpImage = 0
+#End If
     
     On Error GoTo Picture_Error
 
@@ -465,7 +469,6 @@ Picture_Error:
      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Picture of Class Module cGdipImageList"
 End Function
 
-
 '---------------------------------------------------------------------------------------
 ' Procedure : Bitmap
 ' Author    : beededea
@@ -473,8 +476,13 @@ End Function
 ' Purpose   : extracts an unmodified bitmap from the dictionary using new syntax
 '---------------------------------------------------------------------------------------
 '
+#If TWINBASIC Then
+Public Function bitmap(ByVal Key As String) As LongPtr
+    Dim gpImage As LongPtr: gpImage = 0
+#Else
 Public Function bitmap(ByVal Key As String) As Long
     Dim gpImage As Long: gpImage = 0
+#End If
     
     On Error GoTo Picture_Error
 

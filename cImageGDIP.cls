@@ -35,10 +35,18 @@ Private mName As String
 Private mHasPressAction As Boolean
 
 Private mTooltip As String
+#If TWINBASIC Then
+Private mBitmap As LongPtr
+#Else
 Private mBitmap As Long
+#End If
 
 Private mBmpData As BitmapData
+#If TWINBASIC Then
+Private mScan0 As LongPtr
+#Else
 Private mScan0 As Long
+#End If
 Private mStride As Long
 Private mLocked As Boolean ' True only during a native bitmap lock.
 Private mAlphaReady As Boolean
@@ -88,7 +96,6 @@ Class_Initialize_Error:
 
      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Class_Initialize of Class Module cImageGDIP"
 End Sub
-
 
 '---------------------------------------------------------------------------------------
 ' Procedure : Class_Terminate
@@ -203,7 +210,6 @@ LeftLet_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Left of Class Module cImageGDIP"
 End Property
 
-
 '
 '---------------------------------------------------------------------------------------
 ' Property  : Top
@@ -250,7 +256,6 @@ TopLet_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Top of Class Module cImageGDIP"
 End Property
 
-
 '---------------------------------------------------------------------------------------
 ' Property  : Enabled
 ' Author    : beededea
@@ -287,8 +292,6 @@ Public Property Let Enabled(ByVal newValue As Boolean)
     Else
     
     End If
-    
-
 
    On Error GoTo 0
    Exit Property
@@ -344,7 +347,6 @@ HeightLet_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Height of Class Module cImageGDIP"
 End Property
 
-
 '---------------------------------------------------------------------------------------
 ' Property  : Width
 ' Author    : beededea
@@ -391,8 +393,6 @@ WidthLet_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Width of Class Module cImageGDIP"
 End Property
 
-
-
 '
 '---------------------------------------------------------------------------------------
 ' Property  : Opacity
@@ -431,8 +431,6 @@ Public Property Let Opacity(ByVal newValue As Long)
     Else
     
     End If
-    
-
 
    On Error GoTo 0
    Exit Property
@@ -441,9 +439,6 @@ OpacityLet_Error:
 
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Opacity of Class Module cImageGDIP"
 End Property
-
-
-
 
 '---------------------------------------------------------------------------------------
 ' Property  : Name
@@ -475,8 +470,6 @@ Public Property Let Name(ByVal newValue As String)
    On Error GoTo NameLet_Error
 
     If mName <> newValue Then mName = newValue Else Exit Property
-    
-
 
    On Error GoTo 0
    Exit Property
@@ -485,7 +478,6 @@ NameLet_Error:
 
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Name of Class Module cImageGDIP"
 End Property
-
 
 '---------------------------------------------------------------------------------------
 ' Function  : Refresh
@@ -506,8 +498,6 @@ RefreshGet_Error:
 
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Function Refresh of Class Module cImageGDIP"
 End Function
-
-
 
 '---------------------------------------------------------------------------------------
 ' Property  : Visible
@@ -539,8 +529,6 @@ Public Property Let Visible(ByVal newValue As Boolean)
    On Error GoTo VisibleLet_Error
 
     If m_Base.Visible <> newValue Then m_Base.Visible = newValue Else Exit Property
-    
-
 
    On Error GoTo 0
    Exit Property
@@ -549,10 +537,6 @@ VisibleLet_Error:
 
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Visible of Class Module cImageGDIP"
 End Property
-
-
-
-
 
 '---------------------------------------------------------------------------------------
 ' Property  : ScaleSize
@@ -574,7 +558,6 @@ End Property
 Public Property Let ScaleSize(ByVal newValue As Single)
    m_Base.ScaleSize = newValue
 End Property
-
 
 '---------------------------------------------------------------------------------------
 ' Property  : Rotate
@@ -606,8 +589,6 @@ Public Property Let Rotate(ByVal newValue As Single)
    On Error GoTo RotateLet_Error
 
     If m_Base.Rotate <> newValue Then m_Base.Rotate = newValue Else Exit Property
-    
-
 
    On Error GoTo 0
    Exit Property
@@ -616,7 +597,6 @@ RotateLet_Error:
 
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Rotate of Class Module cImageGDIP"
 End Property
-
 
 '---------------------------------------------------------------------------------------
 ' Property  : Tooltip
@@ -657,7 +637,6 @@ TooltipLet_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Tooltip of Class Module cImageGDIP"
 End Property
 
-
 '---------------------------------------------------------------------------------------
 ' Property  : Bitmap
 ' Author    : beededea
@@ -665,7 +644,11 @@ End Property
 ' Purpose   : The bitmap is the data that comprises the PNG image converted using GDI+
 '---------------------------------------------------------------------------------------
 '
+#If TWINBASIC Then
+Public Property Get bitmap() As LongPtr
+#Else
 Public Property Get bitmap() As Long
+#End If
    On Error GoTo BitmapGet_Error
 
    bitmap = mBitmap
@@ -684,7 +667,11 @@ End Property
 ' Purpose   : The bitmap is the data that comprises the PNG image converted using GDI+
 '---------------------------------------------------------------------------------------
 '
+#If TWINBASIC Then
+Public Property Let bitmap(ByVal newValue As LongPtr)
+#Else
 Public Property Let bitmap(ByVal newValue As Long)
+#End If
    On Error GoTo BitmapLet_Error
 
     If mBitmap = newValue Then Exit Property
@@ -709,7 +696,11 @@ End Property
 ' Purpose   : Scan0 values to calculate pointer used to determine Alpha transparency levels
 '---------------------------------------------------------------------------------------
 '
+#If TWINBASIC Then
+Public Property Get Scan0() As LongPtr
+#Else
 Public Property Get Scan0() As Long
+#End If
    On Error GoTo Scan0Get_Error
 
    Scan0 = mScan0
@@ -728,7 +719,11 @@ End Property
 ' Purpose   : Stride determines the distance across the specific image row structure for the image type (24,32bpp)
 '---------------------------------------------------------------------------------------
 '
+#If TWINBASIC Then
+Public Property Let Scan0(ByVal newValue As LongPtr)
+#Else
 Public Property Let Scan0(ByVal newValue As Long)
+#End If
    On Error GoTo Scan0Let_Error
 
     If mScan0 <> newValue Then mScan0 = newValue Else Exit Property
@@ -780,7 +775,6 @@ StrideLet_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Stride of Class Module cImageGDIP"
 End Property
 
-
 '---------------------------------------------------------------------------------------
 ' Property  : Locked
 ' Author    : beededea
@@ -819,8 +813,6 @@ LockedLet_Error:
 
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Locked of Class Module cImageGDIP"
 End Property
-
-
 
 '---------------------------------------------------------------------------------------
 ' Property  : RotationPointX
@@ -861,7 +853,6 @@ RotationPointXLet_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property RotationPointX of Class Module cImageGDIP"
 End Property
 
-
 '---------------------------------------------------------------------------------------
 ' Property  : RotationPointY
 ' Author    : beededea
@@ -900,9 +891,6 @@ RotationPointYLet_Error:
 
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property RotationPointY of Class Module cImageGDIP"
 End Property
-
-
-
 
 '---------------------------------------------------------------------------------------
 ' Procedure : HitTest
@@ -987,8 +975,6 @@ RaiseMouseMove_Error:
      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure RaiseMouseMove of Class Module cImageGDIP"
 End Sub
 
-
-
 '---------------------------------------------------------------------------------------
 ' Procedure : RaiseMouseUp
 ' Author    : beededea
@@ -1057,6 +1043,9 @@ Public Sub LockBitmap()
     Dim rowData() As Byte
     Dim x As Long, y As Long
     Dim status As Long
+#If TWINBASIC Then
+    Dim rowAddress As LongPtr
+#End If
     Dim message As String
 
     On Error GoTo LockBitmap_Error
@@ -1067,6 +1056,11 @@ Public Sub LockBitmap()
     Call GetVisualBitmapSize(mBitmap, mAlphaWidth, mAlphaHeight)
     If mAlphaWidth <= 0 Or mAlphaHeight <= 0 Then Err.Raise 5, , "Invalid bitmap dimensions"
 
+#If TWINBASIC Then
+    ' WDL uses RECT for GdipBitmapLockBits. GDI+ reads X, Y, Width, Height.
+    rct.Left = 0
+    rct.Top = 0
+#End If
     rct.Right = mAlphaWidth
     rct.Bottom = mAlphaHeight
     ReDim mAlpha(0 To mAlphaWidth - 1, 0 To mAlphaHeight - 1)
@@ -1082,7 +1076,12 @@ Public Sub LockBitmap()
 
     For y = 0 To mAlphaHeight - 1
         ' Signed stride also handles bottom-up source data.
+#If TWINBASIC Then
+        rowAddress = mScan0 + CLngPtr(y) * mStride
+        CopyMemory rowData(0), ByVal rowAddress, CLngPtr(mAlphaWidth) * 4
+#Else
         CopyMemory rowData(0), ByVal (mScan0 + y * mStride), mAlphaWidth * 4
+#End If
         For x = 0 To mAlphaWidth - 1
             mAlpha(x, y) = rowData(x * 4 + 3)
         Next x
@@ -1130,7 +1129,6 @@ Private Sub ReleaseNativeLock()
     mStride = 0
 End Sub
 
-
 '---------------------------------------------------------------------------------------
 ' Procedure : GetAlphaAt
 ' Author    : beededea
@@ -1149,9 +1147,6 @@ Private Function GetAlphaAt(ByVal x As Double, ByVal y As Double) As Byte
     sourceY = CLng(Fix(CDbl(y) * mAlphaHeight / m_Base.Height))
     GetAlphaAt = mAlpha(sourceX, sourceY)
 End Function
-
-
- 
 
 '---------------------------------------------------------------------------------------
 ' Stage 3 : IVisual interface implementation using clsVisualBase.
@@ -1187,7 +1182,11 @@ Private Function IVisual_GetAbsoluteY() As Long
     IVisual_GetAbsoluteY = m_Base.GetAbsoluteY
 End Function
 
+#If TWINBASIC Then
+Private Sub IVisual_Render(ByVal gpGraphics As LongPtr)
+#Else
 Private Sub IVisual_Render(ByVal gpGraphics As Long)
+#End If
     Dim ancestor As IVisual
     Dim inheritedOpacity As Double
     inheritedOpacity = 1#
@@ -1196,7 +1195,11 @@ Private Sub IVisual_Render(ByVal gpGraphics As Long)
     Call IVisual_RenderWithOpacity(gpGraphics, inheritedOpacity)
 End Sub
 
+#If TWINBASIC Then
+Private Sub IVisual_RenderWithOpacity(ByVal gpGraphics As LongPtr, ByVal inheritedOpacity As Double)
+#Else
 Private Sub IVisual_RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
+#End If
     Dim passOpacity As Double
     Dim visual As IVisual
     If Not m_Base.EffectiveVisible Then Exit Sub

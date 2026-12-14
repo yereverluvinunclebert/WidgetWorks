@@ -13,6 +13,7 @@ Attribute VB_PredeclaredId = False
 Attribute VB_Exposed = False
 Option Explicit
 
+#If TWINBASIC = 0 Then
 Private Const WM_MOUSEMOVE = &H200
 Private Const WM_LBUTTONDOWN = &H201
 Private Const WM_LBUTTONUP = &H202
@@ -25,13 +26,17 @@ Private Const MK_CONTROL = &H8
 Private Const MK_MBUTTON = &H10
 
 Private Declare Function GetCapture Lib "user32" () As Long
-
+#End If
 
 ' One controller per logical host. The native hook is installed separately.
 Public Event WorkRequested()
 Private mEngine As cWidgetEngine
 Private mScheduler As cWidgetScheduler
+#If TWINBASIC Then
+Private mHwnd As LongPtr
+#Else
 Private mHwnd As Long
+#End If
 Private mActiveVisual As IVisual
 ' Drag state is separate from ordinary image mouse capture.
 Private mDragCanvas As clsWidgetCanvas
@@ -43,8 +48,13 @@ Friend Property Get Dragging() As Boolean
     Dragging = Not (mDragCanvas Is Nothing)
 End Property
 
+#If TWINBASIC Then
+Public Sub Initialise(ByVal hwnd As LongPtr, ByVal engine As cWidgetEngine, _
+                      ByVal scheduler As cWidgetScheduler)
+#Else
 Public Sub Initialise(ByVal hwnd As Long, ByVal engine As cWidgetEngine, _
                       ByVal scheduler As cWidgetScheduler)
+#End If
     If mHwnd <> 0 Then Err.Raise 5, "cWidgetInput.Initialise", "Input already initialised"
     If hwnd = 0 Or engine Is Nothing Or scheduler Is Nothing Then Err.Raise 5, "cWidgetInput.Initialise", "Window, engine and scheduler required"
     If engine.Root Is Nothing Or Not scheduler.Ready Then Err.Raise 5, "cWidgetInput.Initialise", "Engine or scheduler not ready"
@@ -53,7 +63,11 @@ Public Sub Initialise(ByVal hwnd As Long, ByVal engine As cWidgetEngine, _
     mHwnd = hwnd
 End Sub
 
+#If TWINBASIC Then
+Public Property Get WindowHandle() As LongPtr
+#Else
 Public Property Get WindowHandle() As Long
+#End If
     WindowHandle = mHwnd
 End Property
 
@@ -172,9 +186,12 @@ Public Sub CancelCaptureForVisual(ByVal target As IVisual)
     End If
 End Sub
 
-
 ' The standard-module callback forwards host-client Windows messages here.
+#If TWINBASIC Then
+Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr)
+#Else
 Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As Long, ByVal lParam As Long)
+#End If
     Dim x As Long, y As Long
     Dim button As Integer, shift As Integer
     Dim visual As IVisual
@@ -185,10 +202,24 @@ Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As Long, ByVal lParam 
         Case WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP
             Set rootCanvas = mEngine.Root
             ' LPARAM contains two signed 16-bit client coordinates.
+#If TWINBASIC Then
+            x = CLng(lParam And &HFFFF&)
+#Else
             x = lParam And &HFFFF&
+#End If
             If x >= &H8000& Then x = x - &H10000
+#If TWINBASIC Then
+            ' The sign of the high WORD, not the whole LPARAM, determines Y.
+            y = CLng((lParam And &H7FFF0000) \ &H10000)
+            #If Win64 Then
+            If (lParam And &H80000000^) <> 0 Then y = y - &H8000&
+#Else
+            If (lParam And &H80000000) <> 0 Then y = y - &H8000&
+#End If
+#Else
             y = (lParam And &H7FFF0000) \ &H10000
             If lParam < 0 Then y = y - &H8000&
+#End If
 
             If (wParam And MK_LBUTTON) <> 0 Then button = button Or 1
             If (wParam And MK_RBUTTON) <> 0 Then button = button Or 2

@@ -1,0 +1,25 @@
+Static checks only - no native compiler executed.
+
+Dictionary.cls: byte-identical to both baselines
+IVisual.cls: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+cGdipImageList.cls: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+cImageEventHost.cls: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+cImageGDIP.cls: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+cVisualAnimation.cls: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+cWidgetEngine.cls: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+cWidgetInput.cls: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+cWidgetScheduler.cls: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+cWidgetSurface.cls: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+clsVisualBase.cls: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+clsWidgetCanvas.cls: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+fullScreenForm.frm: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+mGDIPImageList.bas: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+menu.frm: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+modAPIDeclarations.bas: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+modMain.bas: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+modOther.bas: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+modSubClass.bas: VB6 Win32 / TB WDL Win32 / TB WDL Win64 branches match reference active statements
+
+VB6 comparison ignores only startup debug output; native module declaration order changed.
+TB comparison incorporates reported windowLngReturn fix, removal of successful-startup guard and stage labels.
+All 19 project source entries resolve. XML unchanged. All three WDL scan0 null pointer corrections retained. CRLF checked.

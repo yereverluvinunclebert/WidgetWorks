@@ -1,0 +1,24 @@
+Modified source files (14):
+IVisual.cls
+cGdipImageList.cls
+cImageGDIP.cls
+cWidgetEngine.cls
+cWidgetInput.cls
+cWidgetScheduler.cls
+cWidgetSurface.cls
+clsWidgetCanvas.cls
+fullScreenForm.frm
+mGDIPImageList.bas
+modAPIDeclarations.bas
+modMain.bas
+modOther.bas
+modSubClass.bas
+
+Unchanged source files (5):
+Dictionary.cls
+cImageEventHost.cls
+cVisualAnimation.cls
+clsVisualBase.cls
+menu.frm
+
+Compared with reconstructed 8G2 baseline, not local .twinproj.

@@ -1,6 +1,47 @@
 Attribute VB_Name = "modOther"
 Option Explicit
 
+#If TWINBASIC Then
+Private Declare PtrSafe Function GetObjectAPI Lib "gdi32" Alias "GetObjectA" ( _
+      ByVal hObject As LongPtr, _
+      ByVal nCount As Long, _
+      lpObject As Any _
+   ) As Long
+
+Private Declare PtrSafe Function CreateDCAsNull Lib "gdi32" Alias "CreateDCA" ( _
+      ByVal lpDriverName As String, _
+      lpDeviceName As Any, _
+      lpOutput As Any, _
+      lpInitData As Any _
+    ) As LongPtr
+    
+Private Type tBitmap
+    bmType As Long
+    bmWidth As Long
+    bm_Height As Long
+    bmWidthBytes As Long
+    bmPlanes As Integer
+    bmBitsPixel As Integer
+    bmBits As LongPtr
+End Type
+
+'---------------------------------------------------------------------------------------
+' Procedure : HBitmapFromPicture
+' Author    : beededea
+' Date      : 02/04/2026
+' Purpose   :
+'---------------------------------------------------------------------------------------
+'
+Public Function HBitmapFromPicture(picThis As IPicture) As LongPtr
+
+   ' Create a copy of the bitmap:
+   Dim lhDC As LongPtr
+   Dim lhDCCopy As LongPtr
+   Dim lhBmpCopy As LongPtr
+   Dim lhBmpCopyOld As LongPtr
+   Dim lhBmpOld As LongPtr
+   Dim lhDCC As LongPtr
+#Else
 Private Declare Function GetObjectAPI Lib "gdi32" Alias "GetObjectA" ( _
       ByVal hObject As Long, _
       ByVal nCount As Long, _
@@ -48,12 +89,23 @@ Public Function HBitmapFromPicture(picThis As IPicture) As Long
    Dim lhBmpCopyOld As Long
    Dim lhBmpOld As Long
    Dim lhDCC As Long
+#End If
    Dim tBM As tBitmap
 
     On Error GoTo HBitmapFromPicture_Error
 
+#If TWINBASIC Then
+#If Win64 Then
+   If LenB(tBM) <> 32 Then Err.Raise 5, , "BITMAP layout mismatch"
+#Else
+   If LenB(tBM) <> 24 Then Err.Raise 5, , "BITMAP layout mismatch"
+#End If
+   GetObjectAPI picThis.Handle, LenB(tBM), tBM
+   lhDCC = CreateDCAsNull("DISPLAY", ByVal vbNullPtr, ByVal vbNullPtr, ByVal vbNullPtr)
+#Else
    GetObjectAPI picThis.Handle, Len(tBM), tBM
    lhDCC = CreateDCAsNull("DISPLAY", ByVal 0&, ByVal 0&, ByVal 0&)
+#End If
    lhDC = CreateCompatibleDC(lhDCC)
    lhBmpOld = SelectObject(lhDC, picThis.Handle)
 

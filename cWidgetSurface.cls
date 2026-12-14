@@ -16,18 +16,36 @@ Option Explicit
 ' Stage 8E3: native drawing surface, independent of any VB6 form.
 ' The supplied reference DC is borrowed during allocation only.
 Private mImageList As cGdipImageList
+#If TWINBASIC Then
+Private mDC As LongPtr
+Private mBitmap As LongPtr
+Private mOldBitmap As LongPtr
+Private mGraphics As LongPtr
+Private mSize As SIZE
+#Else
 Private mDC As Long
 Private mBitmap As Long
 Private mOldBitmap As Long
 Private mGraphics As Long
 Private mSize As POINTAPI
+#End If
 Private mReady As Boolean
 
+#If TWINBASIC Then
+Public Sub Initialise(ByVal imageList As cGdipImageList, _
+                      ByVal referenceDC As LongPtr, _
+                      ByVal width As Long, ByVal height As Long)
+#Else
 Public Sub Initialise(ByVal imageList As cGdipImageList, _
                       ByVal referenceDC As Long, _
                       ByVal width As Long, ByVal height As Long)
+#End If
     Dim info As BITMAPINFO
+#If TWINBASIC Then
+    Dim bits As LongPtr, status As Long
+#Else
     Dim bits As Long, status As Long
+#End If
     Dim errNumber As Long, errDescription As String
     If mDC <> 0 Or mBitmap <> 0 Or mGraphics <> 0 Then Err.Raise 5, "cWidgetSurface.Initialise", "Surface already allocated"
     If imageList Is Nothing Then Err.Raise 5, "cWidgetSurface.Initialise", "Image list required"
@@ -37,10 +55,17 @@ Public Sub Initialise(ByVal imageList As cGdipImageList, _
 
     On Error GoTo Allocate_Error
     Set mImageList = imageList
+#If TWINBASIC Then
+    mSize.cx = width
+    mSize.cy = height
+    With info.bmiHeader
+        .biSize = Len(info.bmiHeader)
+#Else
     mSize.x = width
     mSize.y = height
     With info.bmpHeader
         .biSize = Len(info.bmpHeader)
+#End If
         .biBitCount = 32
         .biHeight = height
         .biWidth = width
@@ -87,9 +112,15 @@ End Sub
 
 ' Present the completed DIB. The HWND and destination DC are borrowed.
 ' The host is responsible for WS_EX_LAYERED and window positioning.
+#If TWINBASIC Then
+Public Sub Present(ByVal hwnd As LongPtr, ByVal destinationDC As LongPtr, _
+                   Optional ByVal opacity As Long = 100)
+    Dim origin As POINT, blend As BLENDFUNCTION
+#Else
 Public Sub Present(ByVal hwnd As Long, ByVal destinationDC As Long, _
                    Optional ByVal opacity As Long = 100)
     Dim origin As POINTAPI, blend As BLENDFUNCTION
+#End If
     Dim lastError As Long
     If Not mReady Then Err.Raise 5, "cWidgetSurface.Present", "Surface not ready"
     If hwnd = 0 Then Err.Raise 5, "cWidgetSurface.Present", "Window required"
@@ -97,7 +128,11 @@ Public Sub Present(ByVal hwnd As Long, ByVal destinationDC As Long, _
     blend.BlendOp = AC_SRC_OVER
     If opacity < 0 Or opacity > 100 Then Err.Raise 5, "cWidgetSurface.Present", "Opacity must be 0 to 100"
     blend.SourceConstantAlpha = CByte(CDbl(opacity) * 255# / 100#)
+#If TWINBASIC Then
+    If UpdateLayeredWindow(hwnd, destinationDC, ByVal vbNullPtr, mSize, mDC, origin, 0&, blend, ULW_ALPHA) = 0 Then
+#Else
     If UpdateLayeredWindow(hwnd, destinationDC, ByVal 0&, mSize, mDC, origin, 0, VarPtr(blend), ULW_ALPHA) = 0 Then
+#End If
         lastError = Err.LastDllError
         Err.Raise vbObjectError + 2063, "cWidgetSurface.Present", "UpdateLayeredWindow failed: " & lastError
     End If
@@ -106,6 +141,9 @@ End Sub
 ' Reverse dependency order; never release a borrowed DC.
 Public Sub Shutdown()
     Dim status As Long
+#If TWINBASIC Then
+    Dim selectedObject As LongPtr
+#End If
     mReady = False
     If mGraphics <> 0 Then
         status = GdipDeleteGraphics(mGraphics)
@@ -113,8 +151,13 @@ Public Sub Shutdown()
         mGraphics = 0
     End If
     If mDC <> 0 And mOldBitmap <> 0 Then
+#If TWINBASIC Then
+        selectedObject = SelectObject(mDC, mOldBitmap)
+        If selectedObject = 0 Or selectedObject = -1 Then Err.Raise vbObjectError + 2037, , "Restore original bitmap failed"
+#Else
         status = SelectObject(mDC, mOldBitmap)
         If status = 0 Or status = -1 Then Err.Raise vbObjectError + 2037, , "Restore original bitmap failed"
+#End If
         mOldBitmap = 0
     End If
     If mBitmap <> 0 Then
@@ -125,8 +168,13 @@ Public Sub Shutdown()
         If DeleteDC(mDC) = 0 Then Err.Raise vbObjectError + 2039, , "DeleteDC failed"
         mDC = 0
     End If
+#If TWINBASIC Then
+    mSize.cx = 0
+    mSize.cy = 0
+#Else
     mSize.x = 0
     mSize.y = 0
+#End If
     Set mImageList = Nothing
 End Sub
 

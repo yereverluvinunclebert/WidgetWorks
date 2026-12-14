@@ -6,10 +6,7 @@ Attribute VB_Name = "modMain"
 ' Purpose   : Test program to write images to a transparent form using Cairo and GDI+
 '---------------------------------------------------------------------------------------
 
-
-
 Option Explicit
-
 
 ' Stage 8D2: supported animation properties and easing curves.
 Public Enum VisualAnimationProperty
@@ -37,8 +34,7 @@ Public Enum VisualAnimationResult
     vaShutdown = 5
     vaFailed = 6
 End Enum
-  
-  
+
 '---------------------------------------------------------------------------------------
 ' Procedure : Main
 ' Author    : beededea
@@ -72,10 +68,6 @@ End Enum
 '
 '     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Main of Module modMain"
 'End Sub
-
-
-
-
 
 '---------------------------------------------------------------------------------------
 ' Procedure : setInvisibleFormDimensions
@@ -167,8 +159,13 @@ Public Sub setWindowCharacteristics(ByVal rDzOrderMode As String, ByVal thisOpac
     On Error GoTo setWindowCharacteristics_Error
     
     'set the transparency of the underlying form with click through
+#If TWINBASIC Then
+    windowLngReturn = GetWindowLongA(fullScreenForm.hwnd, GWL_EXSTYLE)
+    SetWindowLongA fullScreenForm.hwnd, GWL_EXSTYLE, windowLngReturn Or WS_EX_LAYERED
+#Else
     windowLngReturn = GetWindowLong(fullScreenForm.hwnd, GWL_EXSTYLE)
     SetWindowLong fullScreenForm.hwnd, GWL_EXSTYLE, windowLngReturn Or WS_EX_LAYERED
+#End If
     
     If rDzOrderMode = "0" Then
         SetWindowPos fullScreenForm.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE
@@ -189,15 +186,6 @@ setWindowCharacteristics_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure setWindowCharacteristics of module mdlMain.bas"
 End Sub
 
-
-
-
-
-
-
-
-
-        
 '---------------------------------------------------------------------------------------
 ' Procedure : readImageFromDictionary
 ' Author    : beededea
@@ -205,7 +193,11 @@ End Sub
 ' Purpose   : This utility extracts a specified image, by key from a named collection using GDI+.
 '---------------------------------------------------------------------------------------
 '
+#If TWINBASIC Then
+Public Function readImageFromDictionary(ByVal Key As String) As LongPtr
+#Else
 Public Function readImageFromDictionary(ByVal Key As String) As Long
+#End If
 
     On Error GoTo readImageFromDictionary_Error
     
@@ -232,10 +224,6 @@ readImageFromDictionary_Error:
     
 End Function
 
-
-
-
-
 '---------------------------------------------------------------------------------------
 ' Procedure : fTwipsPerPixelX
 ' Author    : Elroy from Vbforums
@@ -244,7 +232,11 @@ End Function
 '---------------------------------------------------------------------------------------
 '
 Public Function fTwipsPerPixelX() As Single
+#If TWINBASIC Then
+    Dim hdc As LongPtr: hdc = 0
+#Else
     Dim hdc As Long: hdc = 0
+#End If
     Dim lPixelsPerInch As Long: lPixelsPerInch = 0
     
     Const LOGPIXELSX = 88              '  Logical pixels/inch in X
@@ -271,7 +263,6 @@ fTwipsPerPixelX_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure fTwipsPerPixelX of Module Module1"
 End Function
 
-
 '---------------------------------------------------------------------------------------
 ' Procedure : fTwipsPerPixelY
 ' Author    : Elroy from Vbforums
@@ -280,7 +271,11 @@ End Function
 '---------------------------------------------------------------------------------------
 '
 Public Function fTwipsPerPixelY() As Single
+#If TWINBASIC Then
+    Dim hdc As LongPtr: hdc = 0
+#Else
     Dim hdc As Long: hdc = 0
+#End If
     Dim lPixelsPerInch As Long: lPixelsPerInch = 0
     
     Const LOGPIXELSY = 90        '  Logical pixels/inch in Y
@@ -308,11 +303,6 @@ fTwipsPerPixelY_Error:
 
 End Function
 
-
-
-
-
-
 '---------------------------------------------------------------------------------------
 ' Procedure : Command_Click
 ' Author    : beededea
@@ -339,12 +329,6 @@ End Function
 '
 '     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Command_Click of Form frmMain"
 'End Sub
-
-
-
-
-
-
 
 '#If twinbasic Then
 '
@@ -419,10 +403,6 @@ End Function
 '
 '#End If
 
-
-
-
- 
 '---------------------------------------------------------------------------------------
 ' Procedure : Timer_Timer
 ' Author    : beededea
@@ -451,7 +431,6 @@ End Function
 '     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Timer_Timer of Form frmMain"
 'End Sub
 
-
 '---------------------------------------------------------------------------------------
 ' Procedure : drawAlphaPngCairo
 ' Author    : beededea
@@ -460,12 +439,6 @@ End Function
 '---------------------------------------------------------------------------------------
 '
 ' Experimental drawAlphaPngCairo is retained in legacy-not-in-project/modMain.bas.
-
-
-
-
-
-
 
 '---------------------------------------------------------------------------------------
 ' Procedure : addSingleImagesToImageList
@@ -491,11 +464,6 @@ addSingleImagesToImageList_Error:
 
 End Sub
 
-
-
-
-
-
 '---------------------------------------------------------------------------------------
 ' Stage 8E3: compatibility wrapper for the demonstration application.
 '---------------------------------------------------------------------------------------
@@ -504,8 +472,76 @@ Public Sub RedrawWidgets(Optional ByVal raiseOnError As Boolean = False)
     Call fullScreenForm.RedrawWidgets(raiseOnError)
 End Sub
 
-
 ' Stage 8F: normal host shutdown, independent of the API window experiment.
 Public Sub thisForm_Unload()
     Unload fullScreenForm
 End Sub
+#If TWINBASIC Then
+' Stage 8G2: preflight the imported SDK types before entering native code.
+' This is a size/selected-offset sanity check, not proof of API ABI correctness.
+Public Sub CheckWdlNativeLayout()
+    Dim startup As GdiplusStartupInput
+    Dim data As BitmapData
+    Dim hdr As BITMAPINFOHEADER
+    Dim info As BITMAPINFO
+    Dim blend As BLENDFUNCTION
+    Dim pt As POINT
+    Dim extent As SIZE
+    Dim gpPt As POINTF
+    Dim gpBounds As RECTF
+    Dim gpIntBounds As RECT
+    Dim matrix As ColorMatrix
+    Dim pointer As LongPtr
+#If Win64 Then
+    Call CheckWdlSize("LongPtr", LenB(pointer), 8)
+    Call CheckWdlSize("GdiplusStartupInput", LenB(startup), 24)
+    Call CheckWdlSize("GdiplusStartupInput.DebugEventCallback offset", VarPtr(startup.DebugEventCallback) - VarPtr(startup), 8)
+    Call CheckWdlSize("BitmapData", LenB(data), 32)
+    Call CheckWdlSize("BitmapData.Reserved offset", VarPtr(data.Reserved) - VarPtr(data), 24)
+#Else
+    Call CheckWdlSize("LongPtr", LenB(pointer), 4)
+    Call CheckWdlSize("GdiplusStartupInput", LenB(startup), 16)
+    Call CheckWdlSize("GdiplusStartupInput.DebugEventCallback offset", VarPtr(startup.DebugEventCallback) - VarPtr(startup), 4)
+    Call CheckWdlSize("BitmapData", LenB(data), 24)
+    Call CheckWdlSize("BitmapData.Reserved offset", VarPtr(data.Reserved) - VarPtr(data), 20)
+#End If
+    Call CheckWdlSize("BitmapData.Scan0 offset", VarPtr(data.Scan0) - VarPtr(data), 16)
+    Call CheckWdlSize("BITMAPINFOHEADER", LenB(hdr), 40)
+    Call CheckWdlSize("BITMAPINFO", LenB(info), 44)
+    Call CheckWdlSize("BLENDFUNCTION", LenB(blend), 4)
+    Call CheckWdlSize("POINT", LenB(pt), 8)
+    Call CheckWdlSize("SIZE", LenB(extent), 8)
+    Call CheckWdlSize("POINTF", LenB(gpPt), 8)
+    Call CheckWdlSize("RECTF", LenB(gpBounds), 16)
+    Call CheckWdlSize("RECT", LenB(gpIntBounds), 16)
+    Call CheckWdlSize("ColorMatrix", LenB(matrix), 100)
+    Debug.Print "WDL native layout: all checks passed"
+End Sub
+
+Private Sub CheckWdlSize(ByVal typeName As String, ByVal actual As LongPtr, ByVal expected As Long)
+    Debug.Print typeName & ": " & actual & " (expected " & expected & ")"
+    If actual <> expected Then Err.Raise 5, "CheckWdlNativeLayout", typeName & " layout mismatch; do not enter native code"
+End Sub
+
+' Store a non-address sentinel in a Variant through the existing Dictionary.
+' Never dereference this value. On x64 it deliberately exceeds 32 bits.
+Public Sub CheckDictionaryPointerRoundTrip()
+    Dim store As Dictionary
+    Dim lateBound As Object
+    Dim original As LongPtr, retrieved As LongPtr
+#If Win64 Then
+    original = &H123456789ABC^
+#Else
+    original = &H12345678
+#End If
+    Set store = New Dictionary
+    Set lateBound = store
+    lateBound.Add "pointer test", original
+    retrieved = store("pointer test")
+    If retrieved <> original Then Err.Raise 5, "CheckDictionaryPointerRoundTrip", "Pointer value changed in Dictionary"
+    store.RemoveAll
+    Set lateBound = Nothing
+    Set store = Nothing
+    Debug.Print "Dictionary pointer round trip passed: "; CStr(retrieved)
+End Sub
+#End If

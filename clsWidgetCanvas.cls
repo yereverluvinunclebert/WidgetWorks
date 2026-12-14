@@ -184,7 +184,6 @@ Public Property Let RotationPointY(ByVal Value As Long)
     m_Base.RotationPointY = Value
 End Property
 
-
 Public Property Get Parent() As IVisual
     Set Parent = m_Base.Parent
 End Property
@@ -218,8 +217,6 @@ End Property
 Private Property Get IVisual_EffectiveEnabled() As Boolean
     IVisual_EffectiveEnabled = EffectiveEnabled
 End Property
-
-
 
 Public Property Get EffectiveOpacity() As Double
     EffectiveOpacity = m_Base.EffectiveOpacity
@@ -300,7 +297,11 @@ End Function
 Friend Sub NotifyRefresh()
     RaiseEvent RefreshRequested
 End Sub
+#If TWINBASIC Then
+Public Sub Render(ByVal gpGraphics As LongPtr)
+#Else
 Public Sub Render(ByVal gpGraphics As Long)
+#End If
     ' Direct rendering of an attached subtree keeps its inherited opacity.
     Dim inheritedOpacity As Double
     Dim ancestor As IVisual
@@ -310,7 +311,11 @@ Public Sub Render(ByVal gpGraphics As Long)
     Call RenderWithOpacity(gpGraphics, inheritedOpacity)
 End Sub
 
+#If TWINBASIC Then
+Private Sub RenderWithOpacity(ByVal gpGraphics As LongPtr, ByVal inheritedOpacity As Double)
+#Else
 Private Sub RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
+#End If
     Dim passOpacity As Double
     If Not EffectiveVisible Then Exit Sub
     passOpacity = inheritedOpacity * (CDbl(Opacity) / 100#)
@@ -325,18 +330,30 @@ Private Sub RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity A
 End Sub
 
 ' Used by the ordinary path and the isolated off-screen group path.
+#If TWINBASIC Then
+Friend Sub RenderChildren(ByVal gpGraphics As LongPtr, ByVal inheritedOpacity As Double)
+#Else
 Friend Sub RenderChildren(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
+#End If
     Dim child As IVisual
     For Each child In m_Children
         Call child.RenderWithOpacity(gpGraphics, inheritedOpacity)
     Next child
 End Sub
 
+#If TWINBASIC Then
+Private Sub IVisual_Render(ByVal gpGraphics As LongPtr)
+#Else
 Private Sub IVisual_Render(ByVal gpGraphics As Long)
+#End If
     Call Render(gpGraphics)
 End Sub
 
+#If TWINBASIC Then
+Private Sub IVisual_RenderWithOpacity(ByVal gpGraphics As LongPtr, ByVal inheritedOpacity As Double)
+#Else
 Private Sub IVisual_RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
+#End If
     Call RenderWithOpacity(gpGraphics, inheritedOpacity)
 End Sub
 

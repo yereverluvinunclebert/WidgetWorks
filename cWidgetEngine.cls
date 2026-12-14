@@ -162,7 +162,11 @@ Public Function CreateImage(ByVal parentCanvas As clsWidgetCanvas, _
                             Optional ByVal thisOpacity As Integer = 100, _
                             Optional ByVal thisTooltip As String = "") As cImageGDIP
     Dim img As cImageGDIP
+#If TWINBASIC Then
+    Dim thisBitmap As LongPtr, attached As Boolean
+#Else
     Dim thisBitmap As Long, attached As Boolean
+#End If
     Dim errNumber As Long, errDescription As String
 
     On Error GoTo CreateImage_Error

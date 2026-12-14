@@ -43,10 +43,18 @@ End Sub
 Public Sub HostToLocal(ByRef px As Double, ByRef py As Double)
 End Sub
 ' Render receives a borrowed GDI+ Graphics handle (not an HDC).
+#If TWINBASIC Then
+Public Sub Render(ByVal gpGraphics As LongPtr)
+#Else
 Public Sub Render(ByVal gpGraphics As Long)
+#End If
 End Sub
 ' Stage 8E4: inheritedOpacity is the render-pass multiplier, not EffectiveOpacity.
+#If TWINBASIC Then
+Public Sub RenderWithOpacity(ByVal gpGraphics As LongPtr, ByVal inheritedOpacity As Double)
+#Else
 Public Sub RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
+#End If
 End Sub
 ' Host-space bounds of drawable content. False means no drawable content.
 Public Function GetRenderBounds(ByRef minX As Double, ByRef minY As Double, _

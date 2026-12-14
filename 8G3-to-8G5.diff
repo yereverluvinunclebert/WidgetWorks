@@ -1,0 +1,2894 @@
+--- 8G3/IVisual.cls
++++ 8G5/IVisual.cls
+@@ -43,10 +43,18 @@
+ Public Sub HostToLocal(ByRef px As Double, ByRef py As Double)
+ End Sub
+ ' Render receives a borrowed GDI+ Graphics handle (not an HDC).
++#If TWINBASIC Then
+ Public Sub Render(ByVal gpGraphics As LongPtr)
++#Else
++Public Sub Render(ByVal gpGraphics As Long)
++#End If
+ End Sub
+ ' Stage 8E4: inheritedOpacity is the render-pass multiplier, not EffectiveOpacity.
++#If TWINBASIC Then
+ Public Sub RenderWithOpacity(ByVal gpGraphics As LongPtr, ByVal inheritedOpacity As Double)
++#Else
++Public Sub RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
++#End If
+ End Sub
+ ' Host-space bounds of drawable content. False means no drawable content.
+ Public Function GetRenderBounds(ByRef minX As Double, ByRef minY As Double, _
+--- 8G3/cGdipImageList.cls
++++ 8G5/cGdipImageList.cls
+@@ -68,7 +68,6 @@
+ ' Win32 / GDI
+ ' ===========================
+ 
+-
+ Private mCol As Collection ' a standard VB6/TB-style internal collection to enable external enumeration ie. For Each img In gdipImageList
+ 
+ 'Private mDict As Object ' You will need a project reference to the Scripting.Dictionary
+@@ -192,7 +191,6 @@
+      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Count of Class Module cGdipImageList"
+ End Property
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : ImageWidth
+ ' Author    : beededea
+@@ -232,7 +230,6 @@
+      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure ImageWidth of Class Module cGdipImageList"
+ End Property
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : ImageHeight
+ ' Author    : beededea
+@@ -272,7 +269,6 @@
+ 
+      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure ImageHeight of Class Module cGdipImageList"
+ End Property
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Procedure : ImageOpacity
+@@ -399,7 +395,11 @@
+ ' Returns   : GpBitmap (NOT HBITMAP)
+ '---------------------------------------------------------------------------------------
+ '
++#If TWINBASIC Then
+ Public Function GetImage(ByVal Key As String) As LongPtr
++#Else
++Public Function GetImage(ByVal Key As String) As Long
++#End If
+     On Error GoTo GetImage_Error
+ 
+     If Not mDict.Exists(Key) Then Err.Raise 5, , "Image key not found"
+@@ -448,7 +448,11 @@
+ '---------------------------------------------------------------------------------------
+ '
+ Public Function Picture(ByVal Key As String) As StdPicture
++#If TWINBASIC Then
+     Dim gpImage As LongPtr: gpImage = 0
++#Else
++    Dim gpImage As Long: gpImage = 0
++#End If
+     
+     On Error GoTo Picture_Error
+ 
+@@ -465,7 +469,6 @@
+      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Picture of Class Module cGdipImageList"
+ End Function
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : Bitmap
+ ' Author    : beededea
+@@ -473,8 +476,13 @@
+ ' Purpose   : extracts an unmodified bitmap from the dictionary using new syntax
+ '---------------------------------------------------------------------------------------
+ '
++#If TWINBASIC Then
+ Public Function bitmap(ByVal Key As String) As LongPtr
+     Dim gpImage As LongPtr: gpImage = 0
++#Else
++Public Function bitmap(ByVal Key As String) As Long
++    Dim gpImage As Long: gpImage = 0
++#End If
+     
+     On Error GoTo Picture_Error
+ 
+--- 8G3/cImageGDIP.cls
++++ 8G5/cImageGDIP.cls
+@@ -35,10 +35,18 @@
+ Private mHasPressAction As Boolean
+ 
+ Private mTooltip As String
++#If TWINBASIC Then
+ Private mBitmap As LongPtr
++#Else
++Private mBitmap As Long
++#End If
+ 
+ Private mBmpData As BitmapData
++#If TWINBASIC Then
+ Private mScan0 As LongPtr
++#Else
++Private mScan0 As Long
++#End If
+ Private mStride As Long
+ Private mLocked As Boolean ' True only during a native bitmap lock.
+ Private mAlphaReady As Boolean
+@@ -89,7 +97,6 @@
+      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Class_Initialize of Class Module cImageGDIP"
+ End Sub
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : Class_Terminate
+ ' Author    : beededea
+@@ -203,7 +210,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Left of Class Module cImageGDIP"
+ End Property
+ 
+-
+ '
+ '---------------------------------------------------------------------------------------
+ ' Property  : Top
+@@ -250,7 +256,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Top of Class Module cImageGDIP"
+ End Property
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Property  : Enabled
+ ' Author    : beededea
+@@ -287,8 +292,6 @@
+     Else
+     
+     End If
+-    
+-
+ 
+    On Error GoTo 0
+    Exit Property
+@@ -344,7 +347,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Height of Class Module cImageGDIP"
+ End Property
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Property  : Width
+ ' Author    : beededea
+@@ -391,8 +393,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Width of Class Module cImageGDIP"
+ End Property
+ 
+-
+-
+ '
+ '---------------------------------------------------------------------------------------
+ ' Property  : Opacity
+@@ -431,8 +431,6 @@
+     Else
+     
+     End If
+-    
+-
+ 
+    On Error GoTo 0
+    Exit Property
+@@ -441,9 +439,6 @@
+ 
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Opacity of Class Module cImageGDIP"
+ End Property
+-
+-
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Property  : Name
+@@ -475,8 +470,6 @@
+    On Error GoTo NameLet_Error
+ 
+     If mName <> newValue Then mName = newValue Else Exit Property
+-    
+-
+ 
+    On Error GoTo 0
+    Exit Property
+@@ -485,7 +478,6 @@
+ 
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Name of Class Module cImageGDIP"
+ End Property
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Function  : Refresh
+@@ -507,8 +499,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Function Refresh of Class Module cImageGDIP"
+ End Function
+ 
+-
+-
+ '---------------------------------------------------------------------------------------
+ ' Property  : Visible
+ ' Author    : beededea
+@@ -539,8 +529,6 @@
+    On Error GoTo VisibleLet_Error
+ 
+     If m_Base.Visible <> newValue Then m_Base.Visible = newValue Else Exit Property
+-    
+-
+ 
+    On Error GoTo 0
+    Exit Property
+@@ -549,10 +537,6 @@
+ 
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Visible of Class Module cImageGDIP"
+ End Property
+-
+-
+-
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Property  : ScaleSize
+@@ -575,7 +559,6 @@
+    m_Base.ScaleSize = newValue
+ End Property
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Property  : Rotate
+ ' Author    : beededea
+@@ -606,8 +589,6 @@
+    On Error GoTo RotateLet_Error
+ 
+     If m_Base.Rotate <> newValue Then m_Base.Rotate = newValue Else Exit Property
+-    
+-
+ 
+    On Error GoTo 0
+    Exit Property
+@@ -616,7 +597,6 @@
+ 
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Rotate of Class Module cImageGDIP"
+ End Property
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Property  : Tooltip
+@@ -657,7 +637,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Tooltip of Class Module cImageGDIP"
+ End Property
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Property  : Bitmap
+ ' Author    : beededea
+@@ -665,7 +644,11 @@
+ ' Purpose   : The bitmap is the data that comprises the PNG image converted using GDI+
+ '---------------------------------------------------------------------------------------
+ '
++#If TWINBASIC Then
+ Public Property Get bitmap() As LongPtr
++#Else
++Public Property Get bitmap() As Long
++#End If
+    On Error GoTo BitmapGet_Error
+ 
+    bitmap = mBitmap
+@@ -684,7 +667,11 @@
+ ' Purpose   : The bitmap is the data that comprises the PNG image converted using GDI+
+ '---------------------------------------------------------------------------------------
+ '
++#If TWINBASIC Then
+ Public Property Let bitmap(ByVal newValue As LongPtr)
++#Else
++Public Property Let bitmap(ByVal newValue As Long)
++#End If
+    On Error GoTo BitmapLet_Error
+ 
+     If mBitmap = newValue Then Exit Property
+@@ -709,7 +696,11 @@
+ ' Purpose   : Scan0 values to calculate pointer used to determine Alpha transparency levels
+ '---------------------------------------------------------------------------------------
+ '
++#If TWINBASIC Then
+ Public Property Get Scan0() As LongPtr
++#Else
++Public Property Get Scan0() As Long
++#End If
+    On Error GoTo Scan0Get_Error
+ 
+    Scan0 = mScan0
+@@ -728,7 +719,11 @@
+ ' Purpose   : Stride determines the distance across the specific image row structure for the image type (24,32bpp)
+ '---------------------------------------------------------------------------------------
+ '
++#If TWINBASIC Then
+ Public Property Let Scan0(ByVal newValue As LongPtr)
++#Else
++Public Property Let Scan0(ByVal newValue As Long)
++#End If
+    On Error GoTo Scan0Let_Error
+ 
+     If mScan0 <> newValue Then mScan0 = newValue Else Exit Property
+@@ -780,7 +775,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Stride of Class Module cImageGDIP"
+ End Property
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Property  : Locked
+ ' Author    : beededea
+@@ -820,8 +814,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Locked of Class Module cImageGDIP"
+ End Property
+ 
+-
+-
+ '---------------------------------------------------------------------------------------
+ ' Property  : RotationPointX
+ ' Author    : beededea
+@@ -861,7 +853,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property RotationPointX of Class Module cImageGDIP"
+ End Property
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Property  : RotationPointY
+ ' Author    : beededea
+@@ -900,9 +891,6 @@
+ 
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property RotationPointY of Class Module cImageGDIP"
+ End Property
+-
+-
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Procedure : HitTest
+@@ -986,8 +974,6 @@
+ 
+      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure RaiseMouseMove of Class Module cImageGDIP"
+ End Sub
+-
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Procedure : RaiseMouseUp
+@@ -1057,7 +1043,9 @@
+     Dim rowData() As Byte
+     Dim x As Long, y As Long
+     Dim status As Long
++#If TWINBASIC Then
+     Dim rowAddress As LongPtr
++#End If
+     Dim message As String
+ 
+     On Error GoTo LockBitmap_Error
+@@ -1068,9 +1056,11 @@
+     Call GetVisualBitmapSize(mBitmap, mAlphaWidth, mAlphaHeight)
+     If mAlphaWidth <= 0 Or mAlphaHeight <= 0 Then Err.Raise 5, , "Invalid bitmap dimensions"
+ 
++#If TWINBASIC Then
+     ' WDL uses RECT for GdipBitmapLockBits. GDI+ reads X, Y, Width, Height.
+     rct.Left = 0
+     rct.Top = 0
++#End If
+     rct.Right = mAlphaWidth
+     rct.Bottom = mAlphaHeight
+     ReDim mAlpha(0 To mAlphaWidth - 1, 0 To mAlphaHeight - 1)
+@@ -1086,8 +1076,12 @@
+ 
+     For y = 0 To mAlphaHeight - 1
+         ' Signed stride also handles bottom-up source data.
++#If TWINBASIC Then
+         rowAddress = mScan0 + CLngPtr(y) * mStride
+         CopyMemory rowData(0), ByVal rowAddress, CLngPtr(mAlphaWidth) * 4
++#Else
++        CopyMemory rowData(0), ByVal (mScan0 + y * mStride), mAlphaWidth * 4
++#End If
+         For x = 0 To mAlphaWidth - 1
+             mAlpha(x, y) = rowData(x * 4 + 3)
+         Next x
+@@ -1135,7 +1129,6 @@
+     mStride = 0
+ End Sub
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : GetAlphaAt
+ ' Author    : beededea
+@@ -1155,9 +1148,6 @@
+     GetAlphaAt = mAlpha(sourceX, sourceY)
+ End Function
+ 
+-
+- 
+-
+ '---------------------------------------------------------------------------------------
+ ' Stage 3 : IVisual interface implementation using clsVisualBase.
+ ' Existing public properties and event dispatch remain unchanged.
+@@ -1192,7 +1182,11 @@
+     IVisual_GetAbsoluteY = m_Base.GetAbsoluteY
+ End Function
+ 
++#If TWINBASIC Then
+ Private Sub IVisual_Render(ByVal gpGraphics As LongPtr)
++#Else
++Private Sub IVisual_Render(ByVal gpGraphics As Long)
++#End If
+     Dim ancestor As IVisual
+     Dim inheritedOpacity As Double
+     inheritedOpacity = 1#
+@@ -1201,7 +1195,11 @@
+     Call IVisual_RenderWithOpacity(gpGraphics, inheritedOpacity)
+ End Sub
+ 
++#If TWINBASIC Then
+ Private Sub IVisual_RenderWithOpacity(ByVal gpGraphics As LongPtr, ByVal inheritedOpacity As Double)
++#Else
++Private Sub IVisual_RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
++#End If
+     Dim passOpacity As Double
+     Dim visual As IVisual
+     If Not m_Base.EffectiveVisible Then Exit Sub
+--- 8G3/cWidgetEngine.cls
++++ 8G5/cWidgetEngine.cls
+@@ -162,7 +162,11 @@
+                             Optional ByVal thisOpacity As Integer = 100, _
+                             Optional ByVal thisTooltip As String = "") As cImageGDIP
+     Dim img As cImageGDIP
++#If TWINBASIC Then
+     Dim thisBitmap As LongPtr, attached As Boolean
++#Else
++    Dim thisBitmap As Long, attached As Boolean
++#End If
+     Dim errNumber As Long, errDescription As String
+ 
+     On Error GoTo CreateImage_Error
+--- 8G3/cWidgetInput.cls
++++ 8G5/cWidgetInput.cls
+@@ -13,26 +13,30 @@
+ Attribute VB_Exposed = False
+ Option Explicit
+ 
+-' 8G2 WDL constant probe: Private Const WM_MOUSEMOVE = &H200
+-' 8G2 WDL constant probe: Private Const WM_LBUTTONDOWN = &H201
+-' 8G2 WDL constant probe: Private Const WM_LBUTTONUP = &H202
+-' 8G2 WDL constant probe: Private Const WM_CANCELMODE = &H1F
+-' 8G2 WDL constant probe: Private Const WM_CAPTURECHANGED = &H215
+-' 8G2 WDL constant probe: Private Const MK_LBUTTON = &H1
+-' 8G2 WDL constant probe: Private Const MK_RBUTTON = &H2
+-' 8G2 WDL constant probe: Private Const MK_SHIFT = &H4
+-' 8G2 WDL constant probe: Private Const MK_CONTROL = &H8
+-' 8G2 WDL constant probe: Private Const MK_MBUTTON = &H10
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GetCapture Lib "user32" () As Long
+-
++#If TWINBASIC = 0 Then
++Private Const WM_MOUSEMOVE = &H200
++Private Const WM_LBUTTONDOWN = &H201
++Private Const WM_LBUTTONUP = &H202
++Private Const WM_CANCELMODE = &H1F
++Private Const WM_CAPTURECHANGED = &H215
++Private Const MK_LBUTTON = &H1
++Private Const MK_RBUTTON = &H2
++Private Const MK_SHIFT = &H4
++Private Const MK_CONTROL = &H8
++Private Const MK_MBUTTON = &H10
++
++Private Declare Function GetCapture Lib "user32" () As Long
++#End If
+ 
+ ' One controller per logical host. The native hook is installed separately.
+ Public Event WorkRequested()
+ Private mEngine As cWidgetEngine
+ Private mScheduler As cWidgetScheduler
++#If TWINBASIC Then
+ Private mHwnd As LongPtr
++#Else
++Private mHwnd As Long
++#End If
+ Private mActiveVisual As IVisual
+ ' Drag state is separate from ordinary image mouse capture.
+ Private mDragCanvas As clsWidgetCanvas
+@@ -44,8 +48,13 @@
+     Dragging = Not (mDragCanvas Is Nothing)
+ End Property
+ 
++#If TWINBASIC Then
+ Public Sub Initialise(ByVal hwnd As LongPtr, ByVal engine As cWidgetEngine, _
+                       ByVal scheduler As cWidgetScheduler)
++#Else
++Public Sub Initialise(ByVal hwnd As Long, ByVal engine As cWidgetEngine, _
++                      ByVal scheduler As cWidgetScheduler)
++#End If
+     If mHwnd <> 0 Then Err.Raise 5, "cWidgetInput.Initialise", "Input already initialised"
+     If hwnd = 0 Or engine Is Nothing Or scheduler Is Nothing Then Err.Raise 5, "cWidgetInput.Initialise", "Window, engine and scheduler required"
+     If engine.Root Is Nothing Or Not scheduler.Ready Then Err.Raise 5, "cWidgetInput.Initialise", "Engine or scheduler not ready"
+@@ -54,7 +63,11 @@
+     mHwnd = hwnd
+ End Sub
+ 
++#If TWINBASIC Then
+ Public Property Get WindowHandle() As LongPtr
++#Else
++Public Property Get WindowHandle() As Long
++#End If
+     WindowHandle = mHwnd
+ End Property
+ 
+@@ -173,9 +186,12 @@
+     End If
+ End Sub
+ 
+-
+ ' The standard-module callback forwards host-client Windows messages here.
++#If TWINBASIC Then
+ Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr)
++#Else
++Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As Long, ByVal lParam As Long)
++#End If
+     Dim x As Long, y As Long
+     Dim button As Integer, shift As Integer
+     Dim visual As IVisual
+@@ -186,14 +202,23 @@
+         Case WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP
+             Set rootCanvas = mEngine.Root
+             ' LPARAM contains two signed 16-bit client coordinates.
++#If TWINBASIC Then
+             x = CLng(lParam And &HFFFF&)
++#Else
++            x = lParam And &HFFFF&
++#End If
+             If x >= &H8000& Then x = x - &H10000
++#If TWINBASIC Then
+             ' The sign of the high WORD, not the whole LPARAM, determines Y.
+             y = CLng((lParam And &H7FFF0000) \ &H10000)
+             #If Win64 Then
+             If (lParam And &H80000000^) <> 0 Then y = y - &H8000&
+ #Else
+             If (lParam And &H80000000) <> 0 Then y = y - &H8000&
++#End If
++#Else
++            y = (lParam And &H7FFF0000) \ &H10000
++            If lParam < 0 Then y = y - &H8000&
+ #End If
+ 
+             If (wParam And MK_LBUTTON) <> 0 Then button = button Or 1
+--- 8G3/cWidgetScheduler.cls
++++ 8G5/cWidgetScheduler.cls
+@@ -18,10 +18,13 @@
+ ' the scene, then calls DispatchAnimationNotifications on the same UI thread.
+ ' The host owns this scheduler; the engine does not retain it (no COM cycle).
+ ' Currency is an eight-byte LARGE_INTEGER buffer; its scale cancels in the ratio.
+-' 8G2 retained: existing Currency buffer contract.
++#If TWINBASIC Then
+ Private Declare PtrSafe Function QueryPerformanceCounter Lib "kernel32" (ByRef counter As Currency) As Long
+-' 8G2 retained: existing Currency buffer contract.
+ Private Declare PtrSafe Function QueryPerformanceFrequency Lib "kernel32" (ByRef frequency As Currency) As Long
++#Else
++Private Declare Function QueryPerformanceCounter Lib "kernel32" (ByRef counter As Currency) As Long
++Private Declare Function QueryPerformanceFrequency Lib "kernel32" (ByRef frequency As Currency) As Long
++#End If
+ 
+ Private mEngine As cWidgetEngine
+ Private mSchedulerReady As Boolean
+@@ -216,7 +219,6 @@
+         End If
+     Next i
+ End Sub
+-
+ 
+ ' Swap the queue before dispatch. Callbacks may add/cancel tracks, remove
+ ' visuals, or shut down the host. New notifications wait for the next frame.
+--- 8G3/cWidgetSurface.cls
++++ 8G5/cWidgetSurface.cls
+@@ -16,18 +16,36 @@
+ ' Stage 8E3: native drawing surface, independent of any VB6 form.
+ ' The supplied reference DC is borrowed during allocation only.
+ Private mImageList As cGdipImageList
++#If TWINBASIC Then
+ Private mDC As LongPtr
+ Private mBitmap As LongPtr
+ Private mOldBitmap As LongPtr
+ Private mGraphics As LongPtr
+ Private mSize As SIZE
++#Else
++Private mDC As Long
++Private mBitmap As Long
++Private mOldBitmap As Long
++Private mGraphics As Long
++Private mSize As POINTAPI
++#End If
+ Private mReady As Boolean
+ 
++#If TWINBASIC Then
+ Public Sub Initialise(ByVal imageList As cGdipImageList, _
+                       ByVal referenceDC As LongPtr, _
+                       ByVal width As Long, ByVal height As Long)
++#Else
++Public Sub Initialise(ByVal imageList As cGdipImageList, _
++                      ByVal referenceDC As Long, _
++                      ByVal width As Long, ByVal height As Long)
++#End If
+     Dim info As BITMAPINFO
++#If TWINBASIC Then
+     Dim bits As LongPtr, status As Long
++#Else
++    Dim bits As Long, status As Long
++#End If
+     Dim errNumber As Long, errDescription As String
+     If mDC <> 0 Or mBitmap <> 0 Or mGraphics <> 0 Then Err.Raise 5, "cWidgetSurface.Initialise", "Surface already allocated"
+     If imageList Is Nothing Then Err.Raise 5, "cWidgetSurface.Initialise", "Image list required"
+@@ -37,10 +55,17 @@
+ 
+     On Error GoTo Allocate_Error
+     Set mImageList = imageList
++#If TWINBASIC Then
+     mSize.cx = width
+     mSize.cy = height
+     With info.bmiHeader
+         .biSize = Len(info.bmiHeader)
++#Else
++    mSize.x = width
++    mSize.y = height
++    With info.bmpHeader
++        .biSize = Len(info.bmpHeader)
++#End If
+         .biBitCount = 32
+         .biHeight = height
+         .biWidth = width
+@@ -87,9 +112,15 @@
+ 
+ ' Present the completed DIB. The HWND and destination DC are borrowed.
+ ' The host is responsible for WS_EX_LAYERED and window positioning.
++#If TWINBASIC Then
+ Public Sub Present(ByVal hwnd As LongPtr, ByVal destinationDC As LongPtr, _
+                    Optional ByVal opacity As Long = 100)
+     Dim origin As POINT, blend As BLENDFUNCTION
++#Else
++Public Sub Present(ByVal hwnd As Long, ByVal destinationDC As Long, _
++                   Optional ByVal opacity As Long = 100)
++    Dim origin As POINTAPI, blend As BLENDFUNCTION
++#End If
+     Dim lastError As Long
+     If Not mReady Then Err.Raise 5, "cWidgetSurface.Present", "Surface not ready"
+     If hwnd = 0 Then Err.Raise 5, "cWidgetSurface.Present", "Window required"
+@@ -97,7 +128,11 @@
+     blend.BlendOp = AC_SRC_OVER
+     If opacity < 0 Or opacity > 100 Then Err.Raise 5, "cWidgetSurface.Present", "Opacity must be 0 to 100"
+     blend.SourceConstantAlpha = CByte(CDbl(opacity) * 255# / 100#)
++#If TWINBASIC Then
+     If UpdateLayeredWindow(hwnd, destinationDC, ByVal vbNullPtr, mSize, mDC, origin, 0&, blend, ULW_ALPHA) = 0 Then
++#Else
++    If UpdateLayeredWindow(hwnd, destinationDC, ByVal 0&, mSize, mDC, origin, 0, VarPtr(blend), ULW_ALPHA) = 0 Then
++#End If
+         lastError = Err.LastDllError
+         Err.Raise vbObjectError + 2063, "cWidgetSurface.Present", "UpdateLayeredWindow failed: " & lastError
+     End If
+@@ -106,7 +141,9 @@
+ ' Reverse dependency order; never release a borrowed DC.
+ Public Sub Shutdown()
+     Dim status As Long
++#If TWINBASIC Then
+     Dim selectedObject As LongPtr
++#End If
+     mReady = False
+     If mGraphics <> 0 Then
+         status = GdipDeleteGraphics(mGraphics)
+@@ -114,8 +151,13 @@
+         mGraphics = 0
+     End If
+     If mDC <> 0 And mOldBitmap <> 0 Then
++#If TWINBASIC Then
+         selectedObject = SelectObject(mDC, mOldBitmap)
+         If selectedObject = 0 Or selectedObject = -1 Then Err.Raise vbObjectError + 2037, , "Restore original bitmap failed"
++#Else
++        status = SelectObject(mDC, mOldBitmap)
++        If status = 0 Or status = -1 Then Err.Raise vbObjectError + 2037, , "Restore original bitmap failed"
++#End If
+         mOldBitmap = 0
+     End If
+     If mBitmap <> 0 Then
+@@ -126,8 +168,13 @@
+         If DeleteDC(mDC) = 0 Then Err.Raise vbObjectError + 2039, , "DeleteDC failed"
+         mDC = 0
+     End If
++#If TWINBASIC Then
+     mSize.cx = 0
+     mSize.cy = 0
++#Else
++    mSize.x = 0
++    mSize.y = 0
++#End If
+     Set mImageList = Nothing
+ End Sub
+ 
+--- 8G3/clsWidgetCanvas.cls
++++ 8G5/clsWidgetCanvas.cls
+@@ -184,7 +184,6 @@
+     m_Base.RotationPointY = Value
+ End Property
+ 
+-
+ Public Property Get Parent() As IVisual
+     Set Parent = m_Base.Parent
+ End Property
+@@ -218,8 +217,6 @@
+ Private Property Get IVisual_EffectiveEnabled() As Boolean
+     IVisual_EffectiveEnabled = EffectiveEnabled
+ End Property
+-
+-
+ 
+ Public Property Get EffectiveOpacity() As Double
+     EffectiveOpacity = m_Base.EffectiveOpacity
+@@ -300,7 +297,11 @@
+ Friend Sub NotifyRefresh()
+     RaiseEvent RefreshRequested
+ End Sub
++#If TWINBASIC Then
+ Public Sub Render(ByVal gpGraphics As LongPtr)
++#Else
++Public Sub Render(ByVal gpGraphics As Long)
++#End If
+     ' Direct rendering of an attached subtree keeps its inherited opacity.
+     Dim inheritedOpacity As Double
+     Dim ancestor As IVisual
+@@ -310,7 +311,11 @@
+     Call RenderWithOpacity(gpGraphics, inheritedOpacity)
+ End Sub
+ 
++#If TWINBASIC Then
+ Private Sub RenderWithOpacity(ByVal gpGraphics As LongPtr, ByVal inheritedOpacity As Double)
++#Else
++Private Sub RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
++#End If
+     Dim passOpacity As Double
+     If Not EffectiveVisible Then Exit Sub
+     passOpacity = inheritedOpacity * (CDbl(Opacity) / 100#)
+@@ -325,18 +330,30 @@
+ End Sub
+ 
+ ' Used by the ordinary path and the isolated off-screen group path.
++#If TWINBASIC Then
+ Friend Sub RenderChildren(ByVal gpGraphics As LongPtr, ByVal inheritedOpacity As Double)
++#Else
++Friend Sub RenderChildren(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
++#End If
+     Dim child As IVisual
+     For Each child In m_Children
+         Call child.RenderWithOpacity(gpGraphics, inheritedOpacity)
+     Next child
+ End Sub
+ 
++#If TWINBASIC Then
+ Private Sub IVisual_Render(ByVal gpGraphics As LongPtr)
++#Else
++Private Sub IVisual_Render(ByVal gpGraphics As Long)
++#End If
+     Call Render(gpGraphics)
+ End Sub
+ 
++#If TWINBASIC Then
+ Private Sub IVisual_RenderWithOpacity(ByVal gpGraphics As LongPtr, ByVal inheritedOpacity As Double)
++#Else
++Private Sub IVisual_RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity As Double)
++#End If
+     Call RenderWithOpacity(gpGraphics, inheritedOpacity)
+ End Sub
+ 
+--- 8G3/fullScreenForm.frm
++++ 8G5/fullScreenForm.frm
+@@ -104,7 +104,6 @@
+ Attribute mInput.VB_VarHelpID = -1
+ Private WithEvents mRoot As clsWidgetCanvas
+ Attribute mRoot.VB_VarHelpID = -1
+-Private Const AllowWin64NativeStartup As Boolean = False
+ Private mWindowOpacity As Long
+ Private mEventHostCollection As Collection
+ Private mGaugeCanvas As clsWidgetCanvas
+@@ -126,7 +125,6 @@
+ Private mWatchStart As Long
+ Private mWatchDuration As Long
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : Form_Load
+ ' Author    : beededea
+@@ -149,7 +147,6 @@
+ 
+ End Sub
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : vbFormSetup
+ ' Author    : beededea
+@@ -163,23 +160,25 @@
+ 
+     On Error GoTo vbFormSetup_Error
+ 
+-#If Win64 Then
+-    Debug.Print "WidgetWorks 8G3 WDL Win64 candidate - preflight"
++#If TWINBASIC Then
++    #If Win64 Then
++    Debug.Print "WidgetWorks 8G5 WDL Win64 - preflight"
++    #Else
++    Debug.Print "WidgetWorks 8G5 WDL Win32 - preflight"
++    #End If
+ #Else
+-    Debug.Print "WidgetWorks 8G3 WDL Win32 candidate - preflight"
++    Debug.Print "WidgetWorks 8G5 VB6 Win32 - preflight"
+ #End If
+     Debug.Print "App.Path: " & App.Path
+-    Debug.Print "8G3: 01 Structure preflight"
++#If TWINBASIC Then
++    Debug.Print "8G5: 01 Structure preflight"
+     Call CheckWdlNativeLayout
+-#If Win64 Then
+-    ' Compile and review diagnostics first. Set True only for controlled native tests.
+-    If Not AllowWin64NativeStartup Then Err.Raise 5, "vbFormSetup", "Win64 native startup disabled pending audit/compile review"
++    Call CheckDictionaryPointerRoundTrip
+ #End If
+-    Call CheckDictionaryPointerRoundTrip
+-
+-    ' 8G3: redundant experimental API-host reference, absent from active VBP.
++
++    ' 8G5: redundant experimental API-host reference, absent from active VBP.
+     ' hVBFormHwnd = fullScreenForm.hwnd
+-    Debug.Print "8G3: 02 Obtain host DC"
++    Debug.Print "8G5: 02 Obtain host DC"
+     thisHDC = fullScreenForm.hdc
+     mWindowOpacity = 100
+     sWidgetOpacity = "100"
+@@ -191,70 +190,74 @@
+     mNextEventIndex = 0
+     
+     ' check the selected monitor properties and determine the number of twips per pixel for this screen
+-    Debug.Print "8G3: 03 Monitor properties"
++    Debug.Print "8G5: 03 Monitor properties"
+     Call monitorProperties
+     
+     ' resolve VB6 sizing width bug
+-    Debug.Print "8G3: 04 Screen dimensions"
++    Debug.Print "8G5: 04 Screen dimensions"
+     Call resolveVB6SizeBug ' requires MonitorProperties to be in place above to assign a value to screenTwipsPerPixelY
+     Debug.Print "Screen: " & screenWidthPixels & " x " & screenHeightPixels & "; HDC: " & thisHDC
+     
+     'set the main form upon which the dock resides to the size of the whole monitor, has to be done in twips
+-    Debug.Print "8G3: 05 Size host form"
++    Debug.Print "8G5: 05 Size host form"
+     Call setInvisibleFormDimensions
+         
+     ' update some characteristics for the underlying invisible form
+-    Debug.Print "8G3: 06 Window styles"
++    Debug.Print "8G5: 06 Window styles"
+     Call setWindowCharacteristics(sWidgetZOrder, sWidgetOpacity)
+     
+     ' The image list starts GDI+ and remains alive until the drawing surface is released.
+-    Debug.Print "8G3: 07 Start GDI+ and image list"
++    Debug.Print "8G5: 07 Start GDI+ and image list"
+     Set thisImageList = New cGdipImageList
+     If lngGDI = 0 Then Err.Raise vbObjectError + 2030, , "GDI+ startup failed"
+     Debug.Print "GDI+ token: " & CStr(lngGDI)
+     
+     ' create a canvas root object
+-    Debug.Print "8G3: 08 Initialise engine"
++    Debug.Print "8G5: 08 Initialise engine"
+     Set mEngine = New cWidgetEngine
+     Call mEngine.Initialise(thisImageList, CanvasName, 900, 750)
+     Set mRoot = mEngine.Root
+     mRoot.Tooltip = "Test widget"
+     
+     ' add single images to image list (dictionary)
+-    Debug.Print "8G3: 09 Load single PNGs"
++    Debug.Print "8G5: 09 Load single PNGs"
+     Call addSingleImagesToImageList
+     Debug.Print "Cached images: " & thisImageList.Count
+     If thisImageList.Exists("tardis") Then Debug.Print "TARDIS bitmap: " & CStr(thisImageList.bitmap("tardis"))
+ 
+     ' Instance-owned drawing surface, allocated once and reused.
+-    Debug.Print "8G3: 10 Allocate drawing surface"
++    Debug.Print "8G5: 10 Allocate drawing surface"
+     Set mSurface = New cWidgetSurface
+     Call mSurface.Initialise(thisImageList, thisHDC, screenWidthPixels, screenHeightPixels)
+     
+     ' Create the visual objects from the pre-loaded image dictionary.
+-    Debug.Print "8G3: 11 Create single images"
++    Debug.Print "8G5: 11 Create single images"
+     Call addSingleImagesToFullScreenDisplay
+     
+     'load the XML image data (previously extracted directly from the PSD)
+-    Debug.Print "8G3: 12 Load XML gauge"
++    Debug.Print "8G5: 12 Load XML gauge"
+     Call InitialiseImageSurfacesFromXML
+     Debug.Print "Root children: " & mRoot.ChildCount & "; cached images: " & thisImageList.Count
+     
+     ' Render the complete visual tree and present the finished bitmap once.
+-    Debug.Print "8G3: 13 Initial render and presentation"
++    Debug.Print "8G5: 13 Initial render and presentation"
++#If TWINBASIC Then
+     Call RedrawWidgets(True)
++#Else
++    Call RedrawWidgets
++#End If
+     mScheduledFrames = 0
+-    Debug.Print "8G3: 14 Initialise scheduler"
++    Debug.Print "8G5: 14 Initialise scheduler"
+     Set mScheduler = New cWidgetScheduler
+     Call mScheduler.Initialise(mEngine)
+ 
+     ' Attach input only after the tree, scheduler and surface are ready.
+-    Debug.Print "8G3: 15 Initialise input"
++    Debug.Print "8G5: 15 Initialise input"
+     Set mInput = New cWidgetInput
+     Call mInput.Initialise(Me.hwnd, mEngine, mScheduler)
+-    Debug.Print "8G3: 16 Attach subclass"
++    Debug.Print "8G5: 16 Attach subclass"
+     Call AttachWidgetInput(mInput)
+-    Debug.Print "8G3: Startup completed"
++    Debug.Print "8G5: Startup completed"
+     
+     ' now we paint the image using Cairo, (unfinished) Cairo HAS to load from file as the process to get Cairo to load from a collection is rather tricky using VB6 (Cairo requires a callback as input)
+     'Call drawAlphaPngCairo(GetDC(0&), hVBFormHwnd, App.Path & "\player.png", 50, 350)
+@@ -264,7 +267,7 @@
+ 
+ vbFormSetup_Error:
+ 
+-    Debug.Print "8G3 startup error: " & Err.Number & " | " & Err.Source & " | " & Err.Description
++    Debug.Print "8G5 startup error: " & Err.Number & " | " & Err.Source & " | " & Err.Description
+ 
+      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure vbFormSetup of Module modMain"
+ 
+@@ -293,8 +296,6 @@
+ 
+ End Sub
+ 
+-
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : Form_Unload
+ ' Author    : beededea
+@@ -315,7 +316,7 @@
+ 
+     ' The form owns its HDC; do not release it using ReleaseDC.
+     thisHDC = 0
+-    ' hVBFormHwnd = 0  ' 8G3: experimental API host only
++    ' hVBFormHwnd = 0  ' 8G5: experimental API host only
+ 
+     Unload menuForm
+     Exit Sub
+@@ -324,12 +325,6 @@
+     Cancel = 1
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Form_Unload of fullScreenForm"
+ End Sub
+-
+-    
+-
+-
+-
+-
+ 
+ Public Sub ReleaseVisuals()
+     Dim eventHost As cImageEventHost
+@@ -364,7 +359,6 @@
+     Set mEngine = Nothing
+     ' The form still retains thisImageList until after surface shutdown.
+ End Sub
+-
+ 
+ ' ----------------------------------------------------------------
+ ' Procedure : InitialiseImageSurfacesFromXML
+@@ -522,8 +516,6 @@
+ 
+ End Sub
+ 
+-
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : registerImageEvents
+ ' Author    : beededea
+@@ -561,11 +553,9 @@
+     Err.Raise errNumber, "registerImageEvents", errDescription
+ End Sub
+ 
+-
+ Public Function FindCanvas(ByVal thisName As String) As clsWidgetCanvas
+     If Not mEngine Is Nothing Then Set FindCanvas = mEngine.FindCanvas(thisName)
+ End Function
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Procedure : addThisImage
+@@ -593,9 +583,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure addThisImage of Form fullScreenForm"
+ End Sub
+ 
+-
+-
+-    
+ '---------------------------------------------------------------------------------------
+ ' Procedure : addSingleImagesToFullScreenDisplay
+ ' Author    : beededea
+@@ -628,7 +615,6 @@
+     mGaugeCanvas.Top = y
+     Call RedrawWidgets
+ End Sub
+-
+ 
+ ' Stage 8B: object-based visual creation and removal.
+ ' The existing name-based loader delegates to these routines.
+@@ -914,7 +900,6 @@
+     Call ScaleCanvas(mGaugeCanvas, factor, useCentre)
+ End Sub
+ 
+-
+ ' Stage 8D1: request a redraw without rendering immediately. Multiple requests
+ ' before the next timer event are represented by a single dirty flag.
+ Public Sub RequestWidgetRefresh()
+@@ -1085,7 +1070,6 @@
+     Call AnimateVisual(img, vaRotate, CDbl(img.Rotate) + 360#, durationMs, vaLinear)
+     Call RequestWidgetRefresh
+ End Sub
+-
+ 
+ ' Stage 8D3: use two independent tracks, but remove the visual only if
+ ' BOTH have completed successfully. No extra PNGs are required.
+@@ -1166,7 +1150,6 @@
+     Call RequestWidgetRefresh
+ End Sub
+ 
+-
+ ' Observe a single track, optionally chaining a return journey on completion.
+ Public Sub WatchDemoLeft(ByVal destinationX As Long, _
+                          Optional ByVal durationMs As Long = 2000, _
+@@ -1195,7 +1178,6 @@
+     Set mDemoWatch = StartVisualAnimation(visual, vaLeft, mWatchStart, mWatchDuration, vaEaseInOut)
+ End Sub
+ 
+-
+ ' Stage 8E1 diagnostics: check name lookup without changing the visual tree.
+ Public Sub PrintCanvasLookup(ByVal thisName As String)
+     Dim canvas As clsWidgetCanvas
+@@ -1206,7 +1188,6 @@
+         Debug.Print "Canvas found: "; canvas.Name; "  Children: "; canvas.ChildCount
+     End If
+ End Sub
+-
+ 
+ ' Stage 8E2: deterministic scheduler test, independent of the visible scene.
+ ' No native timer, drawing surface, new bitmap, or busy-wait is involved.
+--- 8G3/mGDIPImageList.bas
++++ 8G5/mGDIPImageList.bas
+@@ -9,67 +9,33 @@
+ Option Explicit
+ 
+ ' Stage 8C1: three destination points describe a transformed image.
+-' 8G2 WDL type/enum probe; original retained.
+-' Private Type VisualPointF
+-'     x As Single
+-'     y As Single
+-' End Type
+-
++#If TWINBASIC = 0 Then
++Private Type VisualPointF
++    x As Single
++    y As Single
++End Type
+ 
+ ' Stage 8E4: isolated group compositing (host-space coordinates in pixels).
+-' 8G2 WDL type/enum probe; original retained.
+-' Private Type CompositeRectF
+-'     x As Single
+-'     y As Single
+-'     Width As Single
+-'     Height As Single
+-' End Type
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipGetVisibleClipBounds Lib "gdiplus" _
+-'     (ByVal graphics As Long, ByRef bounds As CompositeRectF) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipTranslateWorldTransform Lib "gdiplus" _
+-'     (ByVal graphics As Long, ByVal dx As Single, ByVal dy As Single, ByVal matrixOrder As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GdipSetPageUnit Lib "gdiplus" _
+-'     (ByVal graphics As Long, ByVal unit As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipBitmapGetPixel Lib "gdiplus" _
+-'     (ByVal bitmap As Long, ByVal x As Long, ByVal y As Long, ByRef argb As Long) As Long
++Private Type CompositeRectF
++    x As Single
++    y As Single
++    Width As Single
++    Height As Single
++End Type
++Private Declare Function GdipGetVisibleClipBounds Lib "gdiplus" _
++    (ByVal graphics As Long, ByRef bounds As CompositeRectF) As Long
++Private Declare Function GdipTranslateWorldTransform Lib "gdiplus" _
++    (ByVal graphics As Long, ByVal dx As Single, ByVal dy As Single, ByVal matrixOrder As Long) As Long
++Public Declare Function GdipSetPageUnit Lib "gdiplus" _
++    (ByVal graphics As Long, ByVal unit As Long) As Long
++Private Declare Function GdipBitmapGetPixel Lib "gdiplus" _
++    (ByVal bitmap As Long, ByVal x As Long, ByVal y As Long, ByRef argb As Long) As Long
++#End If
+ Private Const MaxCompositeBytes As Double = 268435456# ' 256 MiB per temporary bitmap
+ 
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipDrawImagePointsRect Lib "gdiplus" _
+-'     (ByVal gpGraphics As Long, ByVal image As Long, _
+-'      ByRef points As VisualPointF, ByVal count As Long, _
+-'      ByVal srcX As Single, ByVal srcY As Single, _
+-'      ByVal srcWidth As Single, ByVal srcHeight As Single, _
+-'      ByVal srcUnit As Long, ByVal imageAttributes As Long, _
+-'      ByVal Callback As Long, ByVal CallbackData As Long) As Long
+-
+-' 8G2 retained: As Any and existing row-copy convention; audit separately.
+-' 8G3: native SIZE_T length and void return; original 32-bit declaration archived in 8G2.
++#If TWINBASIC Then
+ Public Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (Dest As Any, Src As Any, ByVal cb As LongPtr)
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function lstrlenW Lib "kernel32" (ByVal psString As Any) As Long
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function CreateDIBSection Lib "gdi32" _
+-'     (ByVal hDC As Long, _
+-'      ByRef pbmi As BITMAPINFO, _
+-'      ByVal iUsage As Long, _
+-'      ByRef ppvBits As Long, _
+-'      ByVal hSection As Long, _
+-'      ByVal dwOffset As Long) As Long
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function CreateCompatibleDC Lib "gdi32" (ByVal hDC As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function DeleteDC Lib "gdi32" (ByVal hDC As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function SelectObject Lib "gdi32" (ByVal hDC As Long, ByVal hObj As Long) As Long
+-
+-' 8G2 retained: optional StdPicture COM output and local PICTDESC.
++
+ Private Declare PtrSafe Function OleCreatePictureIndirect Lib "oleaut32" _
+     (ByRef PicDesc As PICTDESC, _
+      ByRef RefIID As GUID, _
+@@ -79,104 +45,119 @@
+ ' ===========================
+ ' GDI+
+ ' ===========================
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipCreateBitmapFromFile Lib "gdiplus" _
+-'     (ByVal filename As Long, ByRef bitmap As Long) As Long
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GdipDisposeImage Lib "gdiplus" _
+-'     (ByVal image As Long) As Long
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipCreateHBITMAPFromBitmap Lib "gdiplus" (ByVal bitmap As Long, ByRef hbmReturn As Long, ByVal background As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipGetImageWidth Lib "GdiPlus.dll" (ByVal image As Long, Width As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipGetImageHeight Lib "GdiPlus.dll" (ByVal image As Long, Height As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipCreateBitmapFromScan0 Lib "gdiplus" (ByVal dx As Long, ByVal dy As Long, ByVal Stride As Long, ByVal PixelFormat As Long, ByVal pScanData As Long, image As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipGetImageGraphicsContext Lib "gdiplus" (ByVal img As Long, Context As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipSetPixelOffsetMode Lib "gdiplus" (ByVal Context As Long, ByVal PixOffsetMode As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipSetInterpolationMode Lib "GdiPlus.dll" (ByVal Graphics As Long, ByVal InterMode As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipSetSmoothingMode Lib "GdiPlus.dll" (ByVal Graphics As Long, ByVal SmoothingMode As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipDisposeImageAttributes Lib "gdiplus" (ByVal imageattr As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipCreateImageAttributes Lib "gdiplus" (ByRef imageattr As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipSetImageAttributesColorMatrix Lib "gdiplus" (ByVal imageattr As Long, ByVal ClrAdjType As ColorAdjustType, ByVal enableFlag As Long, colourMatrix As Any, grayMatrix As Any, ByVal flags As ColorMatrixFlags) As GpStatus
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipDrawImageRectRectI Lib "gdiplus" (ByVal Context As Long, ByVal image As Long, ByVal dstX As Long, ByVal dstY As Long, ByVal dstWidth As Long, ByVal dstHeight As Long, ByVal SrcX As Long, ByVal SrcY As Long, ByVal srcWidth As Long, ByVal srcHeight As Long, ByVal srcUnit As Long, ByVal imageAttributes As Long, ByVal Callback As Long, ByVal CallbackData As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipDeleteGraphics Lib "GdiPlus.dll" (ByVal Graphics As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipGetImageEncodersSize Lib "gdiplus" (numEncoders As Long, Size As Long) As GpStatus
+-' 8G2 retained: optional legacy raw encoder buffer.
++
+ Private Declare PtrSafe Function GdipGetImageEncoders Lib "gdiplus" (ByVal numEncoders As Long, ByVal Size As Long, encoders As Any) As GpStatus
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdiplusShutdown Lib "gdiplus" (ByVal Token As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdiplusStartup Lib "GdiPlus.dll" (Token As Long, gdipInput As GDIPLUS_STARTINPUT, GdiplusStartupOutput As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipCreateBitmapFromHBITMAP Lib "GdiPlus.dll" (ByVal hBmp As Long, ByVal hPal As Long, GpBitmap As Long) As Long
+ 
+ ' APIs image cropping
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipGetImagePixelFormat Lib "gdiplus" (ByVal image As Long, ByRef PixelFormat As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipCloneBitmapAreaI Lib "gdiplus" (ByVal x As Long, ByVal y As Long, ByVal Width As Long, ByVal Height As Long, ByVal PixelFormat As Long, ByVal srcBitmap As Long, dstBitmap As Long) As GpStatus
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipCreateFromHDC Lib "gdiplus" _
+-'     (ByVal hDC As Long, ByRef Graphics As Long) As Long
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function GdipDrawImageRectI Lib "gdiplus" _
+-'     (ByVal Graphics As Long, _
+-'      ByVal image As Long, _
+-'      ByVal x As Long, _
+-'      ByVal y As Long, _
+-'      ByVal Width As Long, _
+-'      ByVal Height As Long) As Long
++
++' Windows constants Start
++
++' global GDI+ Types START
++#Else
++Private Declare Function GdipDrawImagePointsRect Lib "gdiplus" _
++    (ByVal gpGraphics As Long, ByVal image As Long, _
++     ByRef points As VisualPointF, ByVal count As Long, _
++     ByVal srcX As Single, ByVal srcY As Single, _
++     ByVal srcWidth As Single, ByVal srcHeight As Single, _
++     ByVal srcUnit As Long, ByVal imageAttributes As Long, _
++     ByVal Callback As Long, ByVal CallbackData As Long) As Long
++
++Public Declare Function CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (Dest As Any, Src As Any, ByVal cb As Long) As Long
++Private Declare Function lstrlenW Lib "kernel32" (ByVal psString As Any) As Long
++
++Private Declare Function CreateDIBSection Lib "gdi32" _
++    (ByVal hDC As Long, _
++     ByRef pbmi As BITMAPINFO, _
++     ByVal iUsage As Long, _
++     ByRef ppvBits As Long, _
++     ByVal hSection As Long, _
++     ByVal dwOffset As Long) As Long
++
++Private Declare Function CreateCompatibleDC Lib "gdi32" (ByVal hDC As Long) As Long
++Private Declare Function DeleteDC Lib "gdi32" (ByVal hDC As Long) As Long
++Private Declare Function SelectObject Lib "gdi32" (ByVal hDC As Long, ByVal hObj As Long) As Long
++
++Private Declare Function OleCreatePictureIndirect Lib "oleaut32" _
++    (ByRef PicDesc As PICTDESC, _
++     ByRef RefIID As GUID, _
++     ByVal fPictureOwnsHandle As Long, _
++     ByRef IPic As StdPicture) As Long
++
++' ===========================
++' GDI+
++' ===========================
++Private Declare Function GdipCreateBitmapFromFile Lib "gdiplus" _
++    (ByVal filename As Long, ByRef bitmap As Long) As Long
++
++Public Declare Function GdipDisposeImage Lib "gdiplus" _
++    (ByVal image As Long) As Long
++
++Private Declare Function GdipCreateHBITMAPFromBitmap Lib "gdiplus" (ByVal bitmap As Long, ByRef hbmReturn As Long, ByVal background As Long) As Long
++Private Declare Function GdipGetImageWidth Lib "GdiPlus.dll" (ByVal image As Long, Width As Long) As Long
++Private Declare Function GdipGetImageHeight Lib "GdiPlus.dll" (ByVal image As Long, Height As Long) As Long
++Private Declare Function GdipCreateBitmapFromScan0 Lib "gdiplus" (ByVal dx As Long, ByVal dy As Long, ByVal Stride As Long, ByVal PixelFormat As Long, ByVal pScanData As Long, image As Long) As Long
++Private Declare Function GdipGetImageGraphicsContext Lib "gdiplus" (ByVal img As Long, Context As Long) As Long
++Private Declare Function GdipSetPixelOffsetMode Lib "gdiplus" (ByVal Context As Long, ByVal PixOffsetMode As Long) As Long
++Private Declare Function GdipSetInterpolationMode Lib "GdiPlus.dll" (ByVal Graphics As Long, ByVal InterMode As Long) As Long
++Private Declare Function GdipSetSmoothingMode Lib "GdiPlus.dll" (ByVal Graphics As Long, ByVal SmoothingMode As Long) As Long
++Private Declare Function GdipDisposeImageAttributes Lib "gdiplus" (ByVal imageattr As Long) As Long
++Private Declare Function GdipCreateImageAttributes Lib "gdiplus" (ByRef imageattr As Long) As Long
++Private Declare Function GdipSetImageAttributesColorMatrix Lib "gdiplus" (ByVal imageattr As Long, ByVal ClrAdjType As ColorAdjustType, ByVal enableFlag As Long, colourMatrix As Any, grayMatrix As Any, ByVal flags As ColorMatrixFlags) As GpStatus
++Private Declare Function GdipDrawImageRectRectI Lib "gdiplus" (ByVal Context As Long, ByVal image As Long, ByVal dstX As Long, ByVal dstY As Long, ByVal dstWidth As Long, ByVal dstHeight As Long, ByVal SrcX As Long, ByVal SrcY As Long, ByVal srcWidth As Long, ByVal srcHeight As Long, ByVal srcUnit As Long, ByVal imageAttributes As Long, ByVal Callback As Long, ByVal CallbackData As Long) As Long
++Private Declare Function GdipDeleteGraphics Lib "GdiPlus.dll" (ByVal Graphics As Long) As Long
++Private Declare Function GdipGetImageEncodersSize Lib "gdiplus" (numEncoders As Long, Size As Long) As GpStatus
++Private Declare Function GdipGetImageEncoders Lib "gdiplus" (ByVal numEncoders As Long, ByVal Size As Long, encoders As Any) As GpStatus
++Private Declare Function GdiplusShutdown Lib "gdiplus" (ByVal Token As Long) As Long
++Private Declare Function GdiplusStartup Lib "GdiPlus.dll" (Token As Long, gdipInput As GDIPLUS_STARTINPUT, GdiplusStartupOutput As Long) As Long
++Private Declare Function GdipCreateBitmapFromHBITMAP Lib "GdiPlus.dll" (ByVal hBmp As Long, ByVal hPal As Long, GpBitmap As Long) As Long
++
++' APIs image cropping
++Private Declare Function GdipGetImagePixelFormat Lib "gdiplus" (ByVal image As Long, ByRef PixelFormat As Long) As Long
++Private Declare Function GdipCloneBitmapAreaI Lib "gdiplus" (ByVal x As Long, ByVal y As Long, ByVal Width As Long, ByVal Height As Long, ByVal PixelFormat As Long, ByVal srcBitmap As Long, dstBitmap As Long) As GpStatus
++
++Private Declare Function GdipCreateFromHDC Lib "gdiplus" _
++    (ByVal hDC As Long, ByRef Graphics As Long) As Long
++
++Private Declare Function GdipDrawImageRectI Lib "gdiplus" _
++    (ByVal Graphics As Long, _
++     ByVal image As Long, _
++     ByVal x As Long, _
++     ByVal y As Long, _
++     ByVal Width As Long, _
++     ByVal Height As Long) As Long
+      
+ ' Windows constants Start
+ 
+-' 8G2 WDL constant probe: Private Const PixelFormat32bppPARGB = &HE200B
+-' 8G2 WDL constant probe: Public Const PixelFormat32bppARGB = &H26200A
++Private Const PixelFormat32bppPARGB = &HE200B
++Public Const PixelFormat32bppARGB = &H26200A
+ 
+ ' global GDI+ Types START
+-' 8G2 WDL type/enum probe; original retained.
+-' Private Type BITMAPINFOHEADER
+-'     biSize As Long
+-'     biWidth As Long
+-'     biHeight As Long
+-'     biPlanes As Integer
+-'     biBitCount As Integer
+-'     biCompression As Long
+-'     biSizeImage As Long
+-'     biXPelsPerMeter As Long
+-'     biYPelsPerMeter As Long
+-'     biClrUsed As Long
+-'     biClrImportant As Long
+-' End Type
+-
+-' 8G2 WDL type/enum probe; original retained.
+-' Private Type GDIPLUS_STARTINPUT
+-'     GdiplusVersion As Long
+-'     DebugEventCallback As Long
+-'     SuppressBackgroundThread As Long
+-'     SuppressExternalCodecs As Long
+-' End Type
+-
+-' 8G2 WDL type/enum probe; original retained.
+-' Private Type BITMAPINFO
+-'     bmiHeader As BITMAPINFOHEADER
+-'     bmiColors(0 To 0) As Long
+-' End Type
++Private Type BITMAPINFOHEADER
++    biSize As Long
++    biWidth As Long
++    biHeight As Long
++    biPlanes As Integer
++    biBitCount As Integer
++    biCompression As Long
++    biSizeImage As Long
++    biXPelsPerMeter As Long
++    biYPelsPerMeter As Long
++    biClrUsed As Long
++    biClrImportant As Long
++End Type
++
++Private Type GDIPLUS_STARTINPUT
++    GdiplusVersion As Long
++    DebugEventCallback As Long
++    SuppressBackgroundThread As Long
++    SuppressExternalCodecs As Long
++End Type
++
++Private Type BITMAPINFO
++    bmiHeader As BITMAPINFOHEADER
++    bmiColors(0 To 0) As Long
++End Type
++#End If
+ 
+ Private Type CLSID
+    Data1 As Long
+@@ -185,6 +166,7 @@
+    Data4(0 To 7) As Byte
+ End Type
+ 
++#If TWINBASIC Then
+ Private Type ImageCodecInfo
+    ClassID As CLSID
+    FormatID As CLSID
+@@ -201,13 +183,28 @@
+    SigMask As LongPtr         ' Byte Array Pointer; BYTE*
+ End Type
+ 
+-' 8G2 WDL type/enum probe; original retained.
+-' Private Type ColorMatrix
+-'     m(0 To 4, 0 To 4) As Single
+-' End Type
++#Else
++Private Type ImageCodecInfo
++   ClassID As CLSID
++   FormatID As CLSID
++   CodecName As Long      ' String Pointer; const WCHAR*
++   DllName As Long        ' String Pointer; const WCHAR*
++   FormatDescription As Long ' String Pointer; const WCHAR*
++   FilenameExtension As Long ' String Pointer; const WCHAR*
++   MimeType As Long       ' String Pointer; const WCHAR*
++   flags As ImageCodecFlags   ' Should be a Long equivalent
++   Version As Long
++   SigCount As Long
++   SigSize As Long
++   SigPattern As Long      ' Byte Array Pointer; BYTE*
++   SigMask As Long         ' Byte Array Pointer; BYTE*
++End Type
++
++Private Type ColorMatrix
++    m(0 To 4, 0 To 4) As Single
++End Type
++#End If
+ ' global GDI+ Types END
+-
+-
+ 
+ Private Type GUID
+     Data1 As Long
+@@ -216,6 +213,7 @@
+     Data4(0 To 7) As Byte
+ End Type
+ 
++#If TWINBASIC Then
+ Private Type PICTDESC
+     cbSizeofStruct As Long
+     picType As Long
+@@ -227,16 +225,26 @@
+ End Type
+ 
+ ' global GDI+ Enums START
+-' 8G2 WDL type/enum probe; original retained.
+-' Private Enum GDIPLUS_UNIT
+-'     UnitWorld
+-'     UnitDisplay
+-'     UnitPixel
+-'     UnitPoint
+-'     UnitInch
+-'     UnitDocument
+-'     UnitMillimeter
+-' End Enum
++#Else
++Private Type PICTDESC
++    cbSizeofStruct As Long
++    picType As Long
++    hImage As Long
++    xExt As Long
++    yExt As Long
++End Type
++
++' global GDI+ Enums START
++Private Enum GDIPLUS_UNIT
++    UnitWorld
++    UnitDisplay
++    UnitPixel
++    UnitPoint
++    UnitInch
++    UnitDocument
++    UnitMillimeter
++End Enum
++#End If
+ 
+ ' NOTE: Enums evaluate to a Long
+ Private Enum GpStatus   ' aka Status
+@@ -277,40 +285,45 @@
+    ImageCodecFlagsUser = &H40000
+ End Enum
+ 
+-' 8G2 WDL type/enum probe; original retained.
+-' Public Enum SmoothingModeEnum
+-'     SmoothingModeDefault = 0&
+-'     SmoothingModeHighSpeed = 1&
+-'     SmoothingModeHighQuality = 2&
+-'     SmoothingModeNone = 3&
+-'     SmoothingModeAntiAlias8x4 = 4&
+-'     SmoothingModeAntiAlias = 4&
+-'     SmoothingModeAntiAlias8x8 = 5&
+-' End Enum
+-
++#If TWINBASIC Then
+ ' Enum vars for GDI+ colour matrix STARTS
+-' 8G2 WDL type/enum probe; original retained.
+-' Private Enum ColorAdjustType
+-'    ColorAdjustTypeDefault
+-'    ColorAdjustTypeBitmap
+-'    ColorAdjustTypeBrush
+-'    ColorAdjustTypePen
+-'    ColorAdjustTypeText
+-'    ColorAdjustTypeCount
+-'    ColorAdjustTypeAny
+-' End Enum
+  
+-' 8G2 WDL type/enum probe; original retained.
+-' Private Enum ColorMatrixFlags
+-'    ColorMatrixFlagsDefault = 0
+-'    ColorMatrixFlagsSkipGrays = 1
+-'    ColorMatrixFlagsAltGray = 2
+-' End Enum
+ ' Enum vars for GDI+ colour matrix ENDS
+ 
+ Public lngGDI As LongPtr
+-' 8G2: SDK spelling; verify the installed WDL startup input type.
+ Private gdipInit As GdiplusStartupInput
++#Else
++Public Enum SmoothingModeEnum
++    SmoothingModeDefault = 0&
++    SmoothingModeHighSpeed = 1&
++    SmoothingModeHighQuality = 2&
++    SmoothingModeNone = 3&
++    SmoothingModeAntiAlias8x4 = 4&
++    SmoothingModeAntiAlias = 4&
++    SmoothingModeAntiAlias8x8 = 5&
++End Enum
++
++' Enum vars for GDI+ colour matrix STARTS
++Private Enum ColorAdjustType
++   ColorAdjustTypeDefault
++   ColorAdjustTypeBitmap
++   ColorAdjustTypeBrush
++   ColorAdjustTypePen
++   ColorAdjustTypeText
++   ColorAdjustTypeCount
++   ColorAdjustTypeAny
++End Enum
++ 
++Private Enum ColorMatrixFlags
++   ColorMatrixFlagsDefault = 0
++   ColorMatrixFlagsSkipGrays = 1
++   ColorMatrixFlagsAltGray = 2
++End Enum
++' Enum vars for GDI+ colour matrix ENDS
++
++Public lngGDI As Long
++Private gdipInit As GDIPLUS_STARTINPUT
++#End If
+ 
+ '#If TWINBASIC Then
+ '    ' Wrapper around TwinBasic's collection
+@@ -322,7 +335,6 @@
+ 
+ ' counter for each usage of the class
+ Public gGdipImageListInstanceCount As Long
+-
+ 
+ '------------------------------------------------------ STARTS
+ ' APIs, constants and types defined for determining existence of files and folders
+@@ -339,15 +351,10 @@
+     szPathName(OFS_MAXPATHNAME) As Byte
+ End Type
+      
+-' 8G2 retained: ANSI file-existence routine and local OFSTRUCT; no semantic change.
++#If TWINBASIC Then
+ Private Declare PtrSafe Function OpenFile Lib "kernel32" (ByVal lpFileName As String, _
+                             lpReOpenBuff As OFSTRUCT, ByVal wStyle As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function PathFileExists Lib "shlwapi" Alias "PathFileExistsA" (ByVal pszPath As String) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function PathIsDirectory Lib "shlwapi" Alias "PathIsDirectoryA" (ByVal pszPath As String) As Long
+ '------------------------------------------------------ ENDS
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Procedure : fBmpToStdPicture
+@@ -362,6 +369,27 @@
+     Dim hDibBitmap As LongPtr: hDibBitmap = 0
+     Dim hOld As LongPtr: hOld = 0
+     Dim lhGraphics As LongPtr: lhGraphics = 0
++#Else
++Private Declare Function OpenFile Lib "kernel32" (ByVal lpFileName As String, _
++                            lpReOpenBuff As OFSTRUCT, ByVal wStyle As Long) As Long
++Private Declare Function PathFileExists Lib "shlwapi" Alias "PathFileExistsA" (ByVal pszPath As String) As Long
++Private Declare Function PathIsDirectory Lib "shlwapi" Alias "PathIsDirectoryA" (ByVal pszPath As String) As Long
++'------------------------------------------------------ ENDS
++
++'---------------------------------------------------------------------------------------
++' Procedure : fBmpToStdPicture
++' Author    : beededea
++' Date      : 05/01/2026
++' Purpose   : Obtain a stdPicture handle to a bitmap image from collection or provided by a GDIP function
++'---------------------------------------------------------------------------------------
++'
++Public Function fBmpToStdPicture(ByVal lhImageBitmap As Long, ByVal Width As Long, ByVal Height As Long) As StdPicture
++
++    Dim hDC As Long: hDC = 0
++    Dim hDibBitmap As Long: hDibBitmap = 0
++    Dim hOld As Long: hOld = 0
++    Dim lhGraphics As Long: lhGraphics = 0
++#End If
+     Dim dx As Long: dx = 0
+     Dim dy As Long: dy = 0
+     
+@@ -420,7 +448,6 @@
+ 
+ End Function
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : fCreateNewGdipDIBsection
+ ' Author    : beededea
+@@ -428,10 +455,19 @@
+ ' Purpose   : create an alpha channel RGB DIB bitmap
+ '---------------------------------------------------------------------------------------
+ '
++#If TWINBASIC Then
+ Private Function fCreateNewGdipDIBsection(ByVal CX As Long, ByVal CY As Long, ByRef hDC As LongPtr) As LongPtr
++#Else
++Private Function fCreateNewGdipDIBsection(ByVal CX As Long, ByVal CY As Long, ByRef hDC As Long) As Long
++#End If
+     Dim bmi As BITMAPINFO
++#If TWINBASIC Then
+     Dim bits As LongPtr: bits = 0
+     Dim hBmpMemory As LongPtr: hBmpMemory = 0
++#Else
++    Dim bits As Long: bits = 0
++    Dim hBmpMemory As Long: hBmpMemory = 0
++#End If
+     
+     On Error GoTo fCreateNewGdipDIBsection_Error
+ 
+@@ -459,7 +495,6 @@
+      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure fCreateNewGdipDIBsection of BAS Module mGDIPImageList"
+ End Function
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : fOleCreatePicFromHBitmap
+ ' Author    : beededea
+@@ -467,7 +502,11 @@
+ ' Purpose   : Creates a VB compatible stdPicture Object from a handle to a bitmap
+ '---------------------------------------------------------------------------------------
+ '
++#If TWINBASIC Then
+ Private Function fOleCreatePicFromHBitmap(ByVal hBmp As LongPtr) As StdPicture
++#Else
++Private Function fOleCreatePicFromHBitmap(ByVal hBmp As Long) As StdPicture
++#End If
+     Dim pic As PICTDESC
+     Dim IID_IPicture As GUID
+     Dim oPicture As StdPicture
+@@ -475,13 +514,19 @@
+     On Error GoTo fOleCreatePicFromHBitmap_Error
+ 
+     ' Initialize the PICTDESC structure
++#If TWINBASIC Then
+ #If Win64 Then
+     If LenB(pic) <> 24 Then Err.Raise 5, , "PICTDESC layout mismatch"
+ #Else
+     If LenB(pic) <> 20 Then Err.Raise 5, , "PICTDESC layout mismatch"
+ #End If
++#End If
+     With pic
++#If TWINBASIC Then
+         .cbSizeofStruct = LenB(pic)
++#Else
++        .cbSizeofStruct = Len(pic)
++#End If
+         .picType = 1 ' PICTYPE_BITMAP
+         .hImage = hBmp
+     End With
+@@ -543,9 +588,6 @@
+ 
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure ReadBytesFromFile of BAS Module mGDIPImageList"
+ End Function
+-
+-
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Procedure : GetEncoderClsid
+@@ -588,21 +630,29 @@
+    If Size = 0 Then Exit Function ' Failed!
+ 
+    ' Allocate room for the arrays dynamically
++#If TWINBASIC Then
+    If num <= 0 Or Size <= 0 Then Exit Function
++#End If
+    ReDim ICI(1 To num) As ImageCodecInfo
++#If TWINBASIC Then
+ #If Win64 Then
+    If LenB(ICI(1)) <> 104 Then Err.Raise 5, , "ImageCodecInfo layout mismatch"
+ #Else
+    If LenB(ICI(1)) <> 76 Then Err.Raise 5, , "ImageCodecInfo layout mismatch"
+ #End If
+    If CDbl(LenB(ICI(1))) * num > Size Then Err.Raise 5, , "Encoder buffer size mismatch"
++#End If
+    ReDim Buffer(1 To Size) As Byte
+ 
+    ' Get the array and string data
+    Call GdipGetImageEncoders(num, Size, Buffer(1))
+    
+    ' Copy the class headers
++#If TWINBASIC Then
+    Call CopyMemory(ICI(1), Buffer(1), (CLngPtr(LenB(ICI(1))) * num))
++#Else
++   Call CopyMemory(ICI(1), Buffer(1), (Len(ICI(1)) * num))
++#End If
+ 
+    ' Loop through all the codecs
+    For i = 1 To num
+@@ -626,8 +676,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure GetEncoderClsid of BAS Module mGDIPImageList"
+ End Function
+ 
+-
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : PtrToStrW
+ ' Author    : From www.mvps.org/vbnet...I think
+@@ -636,19 +684,31 @@
+ '             and returns a normal VB BSTR used in GetEncoderClsid above
+ '---------------------------------------------------------------------------------------
+ '
++#If TWINBASIC Then
+ Private Function PtrToStrW(ByVal lpsz As LongPtr) As String
++#Else
++Private Function PtrToStrW(ByVal lpsz As Long) As String
++#End If
+     Dim sOut As String: sOut = 0
+     Dim lLen As Long: lLen = 0
+ 
+     On Error GoTo PtrToStrW_Error
+ 
++#If TWINBASIC Then
+     If lpsz = 0 Then Exit Function
++#End If
+     lLen = lstrlenW(lpsz)
+ 
+     If (lLen > 0) Then
++#If TWINBASIC Then
+         sOut = String$(lLen, vbNullChar)
+         Call CopyMemory(ByVal StrPtr(sOut), ByVal lpsz, CLngPtr(lLen) * 2)
+         PtrToStrW = sOut
++#Else
++        sOut = StrConv(String$(lLen, vbNullChar), vbUnicode)
++        Call CopyMemory(ByVal sOut, ByVal lpsz, lLen * 2)
++        PtrToStrW = StrConv(sOut, vbFromUnicode)
++#End If
+     End If
+ 
+     On Error GoTo 0
+@@ -667,8 +727,13 @@
+ ' Purpose   : Creates the scaled image with quality and opacity attributes
+ '---------------------------------------------------------------------------------------
+ '
++#If TWINBASIC Then
+ Private Function createGdipBitmap(SrcImg As LongPtr, dxSrc As Long, dySrc As Long, dxDst As Long, dyDst As Long, Opacity As Integer) As LongPtr
+     Dim img As LongPtr, Ctx As LongPtr, imgAttr As LongPtr
++#Else
++Private Function createGdipBitmap(SrcImg As Long, dxSrc As Long, dySrc As Long, dxDst As Long, dyDst As Long, Opacity As Integer) As Long
++    Dim img As Long, Ctx As Long, imgAttr As Long
++#End If
+     Dim clrMatrix As ColorMatrix
+     Dim status As Long, errNumber As Long, errDescription As String
+ 
+@@ -686,13 +751,23 @@
+     clrMatrix.m(3, 3) = CSng(CDbl(Opacity) / 100#)
+     clrMatrix.m(4, 4) = 1!
+ 
++' WDL scan0 is ByRef As Any; explicitly pass a null address.
++' The VB6 declaration already takes its scan pointer ByVal.
++#If TWINBASIC Then
+     Call CheckImageLoadStatus(GdipCreateBitmapFromScan0(dxDst, dyDst, dxDst * 4, PixelFormat32bppPARGB, ByVal vbNullPtr, img), "Allocate resized bitmap")
++#Else
++    Call CheckImageLoadStatus(GdipCreateBitmapFromScan0(dxDst, dyDst, dxDst * 4, PixelFormat32bppPARGB, 0, img), "Allocate resized bitmap")
++#End If
+     Call CheckImageLoadStatus(GdipGetImageGraphicsContext(img, Ctx), "Create resize Graphics")
+     Call CheckImageLoadStatus(GdipSetPixelOffsetMode(Ctx, 3), "Set pixel offset")
+     Call CheckImageLoadStatus(GdipSetInterpolationMode(Ctx, 7), "Set high-quality bicubic interpolation")
+     Call CheckImageLoadStatus(GdipSetSmoothingMode(Ctx, SmoothingModeHighQuality), "Set smoothing")
+     Call CheckImageLoadStatus(GdipCreateImageAttributes(imgAttr), "Create resize attributes")
++#If TWINBASIC Then
+     Call CheckImageLoadStatus(GdipSetImageAttributesColorMatrix(imgAttr, ColorAdjustTypeBitmap, 1, clrMatrix, ByVal vbNullPtr, ColorMatrixFlagsDefault), "Set resize colour matrix")
++#Else
++    Call CheckImageLoadStatus(GdipSetImageAttributesColorMatrix(imgAttr, ColorAdjustTypeBitmap, 1, clrMatrix, ByVal 0&, ColorMatrixFlagsDefault), "Set resize colour matrix")
++#End If
+     Call CheckImageLoadStatus(GdipDrawImageRectRectI(Ctx, SrcImg, 0, 0, dxDst, dyDst, 0, 0, dxSrc, dySrc, 2, imgAttr, 0, 0), "Draw resized bitmap")
+ 
+     status = GdipDisposeImageAttributes(imgAttr)
+@@ -719,8 +794,13 @@
+ 
+ ' Stage 8F: the decoder receives a Unicode filename, not an arbitrary Byte-array pointer.
+ ' The independent resized bitmap is the only image retained by the caller.
++#If TWINBASIC Then
+ Private Function LoadScaledFileBitmap(ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, ByVal ImageOpacity As Integer) As LongPtr
+     Dim img As LongPtr, picBitmap As LongPtr, dx As Long, dy As Long
++#Else
++Private Function LoadScaledFileBitmap(ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, ByVal ImageOpacity As Integer) As Long
++    Dim img As Long, picBitmap As Long, dx As Long, dy As Long
++#End If
+     Dim status As Long, errNumber As Long, errDescription As String
+ 
+     On Error GoTo Failed
+@@ -747,7 +827,11 @@
+ 
+ ' Retain the original public entry points; the old stream implementation is archived.
+ Public Sub resizeAndLoadImgToDict(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer)
++#If TWINBASIC Then
+     Dim thisKey As String, picBitmap As LongPtr, status As Long
++#Else
++    Dim thisKey As String, picBitmap As Long, status As Long
++#End If
+     Dim errNumber As Long, errDescription As String
+ 
+     On Error GoTo Failed
+@@ -771,7 +855,11 @@
+ End Sub
+ 
+ ' Compatibility entry point used by the experimental TB image list (not in the 8F build).
++#If TWINBASIC Then
+ Public Function loadResizeGDIPImage(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer) As LongPtr
++#Else
++Public Function loadResizeGDIPImage(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer) As Long
++#End If
+     loadResizeGDIPImage = LoadScaledFileBitmap(strFilename, Width, Height, ImageOpacity)
+ End Function
+ 
+@@ -789,7 +877,11 @@
+     If lngGDI <> 0 Then Exit Sub
+ 
+     gdipInit.GdiplusVersion = 1
++#If TWINBASIC Then
+     If GdiplusStartup(lngGDI, gdipInit, ByVal vbNullPtr) <> 0 Then
++#Else
++    If GdiplusStartup(lngGDI, gdipInit, ByVal 0&) <> 0 Then
++#End If
+         MsgBox "Error loading GDI+", vbCritical
+     End If
+ 
+@@ -801,7 +893,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure initialiseGDIPStartup of BAS Module mGDIPImageList"
+ 
+ End Sub
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Procedure : shutdownGdiplus
+@@ -824,10 +915,6 @@
+ 
+      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure shutdownGdiplus of Module mGDIPImageList"
+ End Sub
+-
+-
+-
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Procedure : fFExists
+@@ -859,8 +946,6 @@
+     
+ End Function
+ 
+-
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : fDirExists
+ ' Author    : zeezee https://www.vbforums.com/member.php?90054-zeezee
+@@ -871,8 +956,13 @@
+ Public Function fDirExists(ByVal pstrFolder As String) As Boolean
+    On Error GoTo fDirExists_Error
+ 
++#If TWINBASIC Then
+     fDirExists = (PathFileExistsA(pstrFolder) = 1)
+     If fDirExists Then fDirExists = (PathIsDirectoryA(pstrFolder) <> 0)
++#Else
++    fDirExists = (PathFileExists(pstrFolder) = 1)
++    If fDirExists Then fDirExists = (PathIsDirectory(pstrFolder) <> 0)
++#End If
+ 
+    On Error GoTo 0
+    Exit Function
+@@ -884,12 +974,15 @@
+ 
+ '
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Stage 5: draw a visual without allocating or altering its source bitmap.
+ ' gpGraphics is borrowed from the physical host. Opacity is a fraction (0 to 1).
+ '---------------------------------------------------------------------------------------
++#If TWINBASIC Then
+ Public Sub GetVisualBitmapSize(ByVal img As LongPtr, ByRef dx As Long, ByRef dy As Long)
++#Else
++Public Sub GetVisualBitmapSize(ByVal img As Long, ByRef dx As Long, ByRef dy As Long)
++#End If
+     Dim status As Long
+     status = GdipGetImageWidth(img, dx)
+     If status <> 0 Then Err.Raise vbObjectError + 2010, , "GdipGetImageWidth: " & status
+@@ -921,14 +1014,25 @@
+     If Abs(Abs(sine) - 1#) < 0.000000000001 Then sine = Sgn(sine)
+ End Sub
+ 
++#If TWINBASIC Then
+ Public Sub DrawVisualBitmap(ByVal gpGraphics As LongPtr, ByVal img As LongPtr, _
+                             ByVal visual As IVisual, _
+                             ByVal dx As Long, ByVal dy As Long, ByVal opacity As Double)
+     Dim imageAttr As LongPtr
++#Else
++Public Sub DrawVisualBitmap(ByVal gpGraphics As Long, ByVal img As Long, _
++                            ByVal visual As IVisual, _
++                            ByVal dx As Long, ByVal dy As Long, ByVal opacity As Double)
++    Dim imageAttr As Long
++#End If
+     Dim matrix As ColorMatrix
+     Dim srcWidth As Long, srcHeight As Long
+     Dim status As Long, cleanupStatus As Long
++#If TWINBASIC Then
+     Dim points(0 To 2) As POINTF
++#Else
++    Dim points(0 To 2) As VisualPointF
++#End If
+     Dim x0 As Double, y0 As Double
+     Dim x1 As Double, y1 As Double
+     Dim x2 As Double, y2 As Double
+@@ -978,8 +1082,13 @@
+ 
+             status = GdipCreateImageAttributes(imageAttr)
+             If status = 0 Then
++#If TWINBASIC Then
+                 status = GdipSetImageAttributesColorMatrix(imageAttr, ColorAdjustTypeBitmap, _
+                             1, matrix, ByVal vbNullPtr, ColorMatrixFlagsDefault)
++#Else
++                status = GdipSetImageAttributesColorMatrix(imageAttr, ColorAdjustTypeBitmap, _
++                            1, matrix, ByVal 0&, ColorMatrixFlagsDefault)
++#End If
+             End If
+         End If
+ 
+@@ -1028,12 +1137,25 @@
+ 
+ ' Scratch pixels correspond to host pixels, with an integer translation.
+ ' All allocations are owned by this pass, not by the image resource list.
++#If TWINBASIC Then
+ Public Sub DrawCompositeCanvas(ByVal destination As LongPtr, ByVal canvas As clsWidgetCanvas, _
+                                ByVal opacity As Double)
++#Else
++Public Sub DrawCompositeCanvas(ByVal destination As Long, ByVal canvas As clsWidgetCanvas, _
++                               ByVal opacity As Double)
++#End If
+     Dim minX As Double, minY As Double, maxX As Double, maxY As Double
++#If TWINBASIC Then
+     Dim clip As RECTF
++#Else
++    Dim clip As CompositeRectF
++#End If
+     Dim x As Long, y As Long, width As Long, height As Long
++#If TWINBASIC Then
+     Dim bitmap As LongPtr, graphics As LongPtr, imageAttr As LongPtr
++#Else
++    Dim bitmap As Long, graphics As Long, imageAttr As Long
++#End If
+     Dim matrix As ColorMatrix
+     Dim status As Long, errNumber As Long, errDescription As String
+     If opacity <= 0# Then Exit Sub
+@@ -1044,6 +1166,7 @@
+     minX = Int(minX) - 2#: minY = Int(minY) - 2#
+     maxX = -Int(-maxX) + 2#: maxY = -Int(-maxY) + 2#
+     Call CheckCompositeStatus(GdipGetVisibleClipBounds(destination, clip), "GetVisibleClipBounds")
++#If TWINBASIC Then
+     ' GDI+ returns X, Y, Width, Height in the four RECTF slots.
+     ' Right and Bottom here hold dimensions, NOT absolute edge coordinates.
+     If clip.Right <= 0! Or clip.Bottom <= 0! Then Exit Sub
+@@ -1053,6 +1176,15 @@
+     If minY < Int(CDbl(clip.Top)) Then minY = Int(CDbl(clip.Top))
+     If maxX > -Int(-(CDbl(clip.Left) + clip.Right)) Then maxX = -Int(-(CDbl(clip.Left) + clip.Right))
+     If maxY > -Int(-(CDbl(clip.Top) + clip.Bottom)) Then maxY = -Int(-(CDbl(clip.Top) + clip.Bottom))
++#Else
++    If clip.Width <= 0! Or clip.Height <= 0! Then Exit Sub
++    ' Only the real destination's visible rectangle constrains allocation.
++    ' For a nested group this is the enclosing group's scratch surface.
++    If minX < Int(CDbl(clip.x)) Then minX = Int(CDbl(clip.x))
++    If minY < Int(CDbl(clip.y)) Then minY = Int(CDbl(clip.y))
++    If maxX > -Int(-(CDbl(clip.x) + clip.Width)) Then maxX = -Int(-(CDbl(clip.x) + clip.Width))
++    If maxY > -Int(-(CDbl(clip.y) + clip.Height)) Then maxY = -Int(-(CDbl(clip.y) + clip.Height))
++#End If
+     If maxX <= minX Or maxY <= minY Then Exit Sub
+     If (maxX - minX) * (maxY - minY) * 4# > MaxCompositeBytes Then _
+         Err.Raise 5, "DrawCompositeCanvas", "Composite bitmap exceeds 256 MiB"
+@@ -1060,8 +1192,14 @@
+     width = CLng(maxX - minX): height = CLng(maxY - minY)
+ 
+     On Error GoTo Composite_Error
++' Preserve the WDL explicit null pointer; see createGdipBitmap.
++#If TWINBASIC Then
+     Call CheckCompositeStatus(GdipCreateBitmapFromScan0(width, height, 0, _
+                                PixelFormat32bppPARGB, ByVal vbNullPtr, bitmap), "Create group bitmap")
++#Else
++    Call CheckCompositeStatus(GdipCreateBitmapFromScan0(width, height, 0, _
++                               PixelFormat32bppPARGB, 0, bitmap), "Create group bitmap")
++#End If
+     Call CheckCompositeStatus(GdipGetImageGraphicsContext(bitmap, graphics), "Get group Graphics")
+     Call CheckCompositeStatus(GdipSetPageUnit(graphics, 2&), "Set group UnitPixel")
+     Call CheckCompositeStatus(GdipGraphicsClear(graphics, 0&), "Clear group bitmap")
+@@ -1076,8 +1214,13 @@
+     matrix.m(0, 0) = 1!: matrix.m(1, 1) = 1!: matrix.m(2, 2) = 1!
+     matrix.m(3, 3) = CSng(opacity): matrix.m(4, 4) = 1!
+     Call CheckCompositeStatus(GdipCreateImageAttributes(imageAttr), "Create group ImageAttributes")
++#If TWINBASIC Then
+     Call CheckCompositeStatus(GdipSetImageAttributesColorMatrix(imageAttr, ColorAdjustTypeBitmap, _
+                               1, matrix, ByVal vbNullPtr, ColorMatrixFlagsDefault), "Set group alpha")
++#Else
++    Call CheckCompositeStatus(GdipSetImageAttributesColorMatrix(imageAttr, ColorAdjustTypeBitmap, _
++                              1, matrix, ByVal 0&, ColorMatrixFlagsDefault), "Set group alpha")
++#End If
+     ' The bitmap is already transformed. Draw it 1:1 in host coordinates.
+     Call CheckCompositeStatus(GdipDrawImageRectRectI(destination, bitmap, x, y, width, height, _
+                               0, 0, width, height, 2&, imageAttr, 0, 0), "Draw group bitmap")
+@@ -1106,10 +1249,17 @@
+ 
+ ' The following diagnostic uses synthetic opaque source images, no PNG
+ ' resources and no window. Sampling occurs after the Graphics is deleted.
++#If TWINBASIC Then
+ Private Sub CreateOpacityTestBitmap(ByVal width As Long, ByVal height As Long, _
+                                     ByVal argb As Long, ByRef bitmap As LongPtr, ByRef graphics As LongPtr)
+     Call CheckCompositeStatus(GdipCreateBitmapFromScan0(width, height, 0, _
+                                PixelFormat32bppPARGB, ByVal vbNullPtr, bitmap), "Create test bitmap")
++#Else
++Private Sub CreateOpacityTestBitmap(ByVal width As Long, ByVal height As Long, _
++                                    ByVal argb As Long, ByRef bitmap As Long, ByRef graphics As Long)
++    Call CheckCompositeStatus(GdipCreateBitmapFromScan0(width, height, 0, _
++                               PixelFormat32bppPARGB, 0, bitmap), "Create test bitmap")
++#End If
+     Call CheckCompositeStatus(GdipGetImageGraphicsContext(bitmap, graphics), "Get test Graphics")
+     Call CheckCompositeStatus(GdipSetPageUnit(graphics, 2&), "Set test UnitPixel")
+     Call CheckCompositeStatus(GdipGraphicsClear(graphics, argb), "Clear test bitmap")
+@@ -1117,7 +1267,11 @@
+     graphics = 0
+ End Sub
+ 
++#If TWINBASIC Then
+ Private Sub RenderOpacityTest(ByVal root As IVisual, ByVal bitmap As LongPtr, ByRef graphics As LongPtr)
++#Else
++Private Sub RenderOpacityTest(ByVal root As IVisual, ByVal bitmap As Long, ByRef graphics As Long)
++#End If
+     Call CheckCompositeStatus(GdipGetImageGraphicsContext(bitmap, graphics), "Get test Graphics")
+     Call CheckCompositeStatus(GdipSetPageUnit(graphics, 2&), "Set test UnitPixel")
+     Call CheckCompositeStatus(GdipGraphicsClear(graphics, 0&), "Clear test scene")
+@@ -1127,9 +1281,15 @@
+     graphics = 0
+ End Sub
+ 
++#If TWINBASIC Then
+ Private Sub CheckOpacityTestPixel(ByVal bitmap As LongPtr, ByVal x As Long, ByVal y As Long, _
+                                   ByVal expectedAlpha As Long, ByVal testName As String, _
+                                   Optional ByVal expectBlue As Boolean = False)
++#Else
++Private Sub CheckOpacityTestPixel(ByVal bitmap As Long, ByVal x As Long, ByVal y As Long, _
++                                  ByVal expectedAlpha As Long, ByVal testName As String, _
++                                  Optional ByVal expectBlue As Boolean = False)
++#End If
+     Dim argb As Long, alpha As Long
+     Call CheckCompositeStatus(GdipBitmapGetPixel(bitmap, x, y, argb), "Read test pixel")
+     alpha = (argb And &H7F000000) \ &H1000000
+@@ -1145,7 +1305,11 @@
+ Public Sub TestCompositeOpacityPixels()
+     Dim root As clsWidgetCanvas, group As clsWidgetCanvas
+     Dim red As cImageGDIP, blue As cImageGDIP, sibling As cImageGDIP
++#If TWINBASIC Then
+     Dim redBitmap As LongPtr, blueBitmap As LongPtr, target As LongPtr, graphics As LongPtr
++#Else
++    Dim redBitmap As Long, blueBitmap As Long, target As Long, graphics As Long
++#End If
+     Dim minX As Double, minY As Double, maxX As Double, maxY As Double
+     Dim errNumber As Long, errDescription As String, status As Long
+     On Error GoTo Test_Error
+--- 8G3/modAPIDeclarations.bas
++++ 8G5/modAPIDeclarations.bas
+@@ -8,254 +8,139 @@
+ 
+ Option Explicit
+ 
+-' vars to obtain correct screen width (to correct VB6 bug) STARTS
+-' 8G2 WDL constant probe: Public Const HORZRES = 8
+-' 8G2 WDL constant probe: Public Const VERTRES = 10
++' VB6 uses its original 32-bit API declarations.
++' TwinBASIC uses WinDevLib; do not activate these declarations there.
++#If TWINBASIC = 0 Then
++Public Const HORZRES = 8
++Public Const VERTRES = 10
++Public Declare Function GetWindowLong Lib "user32.dll" Alias "GetWindowLongA" (ByVal hwnd As Long, ByVal nIndex As Long) As Long
++Public Declare Function SetLayeredWindowAttributes Lib "user32" ( _
++                ByVal hwnd As Long, _
++                ByVal crKey As Long, _
++                ByVal bAlpha As Byte, _
++                ByVal dwFlags As Long) As Long
++Public Declare Function UpdateLayeredWindow Lib "user32.dll" (ByVal hwnd As Long, ByVal hdcDst As Long, pptDst As Any, psize As Any, ByVal hdcSrc As Long, pptSrc As Any, crKey As Long, ByVal pblend As Long, ByVal dwFlags As Long) As Long
++Public Const ULW_ALPHA = &H2
++Public Const WS_EX_LAYERED = &H80000
++Public Const WS_EX_TRANSPARENT As Integer = &H20
++Public Const GWL_EXSTYLE As Long = -20
++Public Const LWA_COLORKEY = &H1
++Public Const DIB_RGB_COLORS As Long = 0
++Public Const HWND_TOP As Long = 0
++Public Const HWND_TOPMOST As Long = -1
++Public Const HWND_NOTOPMOST As Long = -2
++Public Const HWND_BOTTOM As Long = 1
++Public Const SWP_NOSIZE As Long = &H1
++Public Type RECT
++    Left As Long
++    Top As Long
++    Right As Long
++    Bottom As Long
++End Type
++Public Type POINTAPI
++    x As Long
++    y As Long
++End Type
++Public Declare Function ReleaseCapture Lib "user32" () As Long
++Public Declare Function SendMessage Lib "user32" Alias "SendMessageA" (ByVal hwnd As Long, ByVal wMsg As Long, ByVal wParam As Long, lParam As Any) As Long
++Public Const WM_NCLBUTTONDOWN = &HA1
++Public Const HTCAPTION = 2
++Public Declare Function GetDeviceCaps Lib "gdi32" (ByVal hdc As Long, ByVal nIndex As Long) As Long
++Public Declare Function CreateCompatibleDC Lib "gdi32" (ByVal hdc As Long) As Long
++Public Declare Function CreateCompatibleBitmap Lib "gdi32" (ByVal hdc As Long, ByVal nWidth As Long, ByVal nHeight As Long) As Long
++Public Declare Function SetDIBits Lib "gdi32" (ByVal hdc As Long, ByVal hBitmap As Long, ByVal uStartScan As Long, ByVal cScanLines As Long, lpvBits As Any, lpbi As BITMAPINFO, ByVal fuColorUse As Long) As Long
++Public Declare Function GetDC Lib "user32" (ByVal hwnd As Long) As Long
++Public Declare Function CreateDIBSection Lib "gdi32.dll" (ByVal hdc As Long, pBitmapInfo As BITMAPINFO, ByVal un As Long, ByRef lplpVoid As Any, ByVal Handle As Long, ByVal dw As Long) As Long
++Public Type BITMAPINFOHEADER
++    biSize As Long
++    biWidth As Long
++    biHeight As Long
++    biPlanes As Integer
++    biBitCount As Integer
++    biCompression As Long
++    biSizeImage As Long
++    biXPelsPerMeter As Long
++    biYPelsPerMeter As Long
++    biClrUsed As Long
++    biClrImportant As Long
++End Type
++Public Type BITMAPINFO
++    bmpHeader As BITMAPINFOHEADER
++    bmiColors As Long
++End Type
++Public Type BLENDFUNCTION
++    BlendOp As Byte
++    BlendFlags As Byte
++    SourceConstantAlpha As Byte
++    AlphaFormat As Byte
++End Type
++Public Const BI_RGB = 0&
++Public Const AC_SRC_OVER = 0
++Public Const AC_SRC_ALPHA = 1
++Public Declare Function SelectObject Lib "gdi32" (ByVal hdc As Long, ByVal hObject As Long) As Long
++Public Declare Function DeleteObject Lib "gdi32" (ByVal hObject As Long) As Long
++Public Declare Function DeleteDC Lib "gdi32" (ByVal hdc As Long) As Long
++Public Declare Function ReleaseDC Lib "user32" (ByVal hwnd As Long, ByVal hdc As Long) As Long
++Public Declare Function GdipGraphicsClear Lib "gdiplus" (ByVal gpGraphics As Long, ByVal argb As Long) As Long
++Public Declare Function GdipFlush Lib "gdiplus" (ByVal gpGraphics As Long, ByVal intention As Long) As Long
++Public Declare Function GdipCreateFromHDC Lib "GdiPlus.dll" (ByVal hdc As Long, GpGraphics As Long) As Long
++Public Declare Function GdipDrawImageRectI Lib "gdiplus" _
++    (ByVal Graphics As Long, _
++     ByVal image As Long, _
++     ByVal x As Long, _
++     ByVal y As Long, _
++     ByVal Width As Long, _
++     ByVal Height As Long) As Long
++Public Declare Function GdipDeleteGraphics Lib "GdiPlus.dll" (ByVal Graphics As Long) As Long
++Public Declare Function GdipReleaseDC Lib "GdiPlus.dll" (ByVal Graphics As Long, ByVal hdc As Long) As Long
++Public Declare Function GdiplusShutdown Lib "gdiplus" (ByVal Token As Long) As Long
++Public Declare Function SetWindowPos Lib "user32.dll" (ByVal hwnd As Long, ByVal hWndInsertAfter As Long, ByVal x As Long, ByVal y As Long, ByVal CX As Long, ByVal CY As Long, ByVal wFlags As Long) As Long
++Public Type BitmapData
++    Width As Long
++    Height As Long
++    Stride As Long
++    PixelFormat As Long
++    Scan0 As Long
++    Reserved As Long
++End Type
++Public Declare Function GdipBitmapLockBits Lib "gdiplus" ( _
++    ByVal bitmap As Long, _
++    ByRef RECT As RECT, _
++    ByVal flags As Long, _
++    ByVal format As Long, _
++    ByRef lockedBitmapData As BitmapData) As Long
++Public Declare Function GdipBitmapUnlockBits Lib "gdiplus" ( _
++    ByVal bitmap As Long, _
++    ByRef lockedBitmapData As BitmapData) As Long
++Public Const ImageLockModeRead = &H1
++Public Declare Function SetCapture Lib "user32" (ByVal hwnd As Long) As Long
++#End If
++
++' Native handles / window API return values must follow the compiler ABI.
++#If TWINBASIC Then
++Public thisHDC As LongPtr
++Public windowLngReturn As LongPtr
++#Else
++Public thisHDC As Long
++Public windowLngReturn As Long
++#End If
++
++' Shared application state (including retained experimental Cairo globals).
+ Public screenTwipsPerPixelX As Long
+ Public screenTwipsPerPixelY As Long
+ Public screenWidthTwips As Long
+ Public screenHeightTwips As Long
+ Public screenWidthPixels As Long
+ Public screenHeightPixels As Long
+-
+ Public gSngOpacity As Single
+-
+-' functions from user32 to get/set Window characteristics , opacity &c
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GetWindowLong Lib "user32.dll" Alias "GetWindowLongA" (ByVal hwnd As Long, ByVal nIndex As Long) As Long
+-'Public Declare Function SetWindowLong Lib "user32" Alias "SetWindowLongA" (ByVal hwnd As Long, ByVal nIndex As Long, ByVal dwNewLong As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function SetLayeredWindowAttributes Lib "user32" ( _
+-'                 ByVal hwnd As Long, _
+-'                 ByVal crKey As Long, _
+-'                 ByVal bAlpha As Byte, _
+-'                 ByVal dwFlags As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function UpdateLayeredWindow Lib "user32.dll" (ByVal hwnd As Long, ByVal hdcDst As Long, pptDst As Any, psize As Any, ByVal hdcSrc As Long, pptSrc As Any, crKey As Long, ByVal pblend As Long, ByVal dwFlags As Long) As Long
+-
+-'public Declare Function AlphaBlend Lib "msimg32.dll" ( _
+-'    ByVal hdcDest As Long, _
+-'    ByVal nXOriginDest As Long, _
+-'    ByVal nYOriginDest As Long, _
+-'    ByVal nWidthDest As Long, _
+-'    ByVal nHeightDest As Long, _
+-'    ByVal hdcSrc As Long, _
+-'    ByVal nXOriginSrc As Long, _
+-'    ByVal nYOriginSrc As Long, _
+-'    ByVal nWidthSrc As Long, _
+-'    ByVal nHeightSrc As Long, _
+-'    ByVal blendFunc As Long) As Long
+-
+-' vars for the above APIs to get/set Window characteristics , opacity &c
+-' 8G2 WDL constant probe: Public Const ULW_ALPHA = &H2
+-' 8G2 WDL constant probe: Public Const WS_EX_LAYERED = &H80000
+-' 8G2 WDL constant probe: Public Const WS_EX_TRANSPARENT As Integer = &H20
+-' 8G2 WDL constant probe: Public Const GWL_EXSTYLE As Long = -20
+-' 8G2 WDL constant probe: Public Const LWA_COLORKEY = &H1
+-' 8G2 WDL constant probe: Public Const DIB_RGB_COLORS As Long = 0
+-
+-' 8G2 WDL constant probe: Public Const HWND_TOP As Long = 0
+-' 8G2 WDL constant probe: Public Const HWND_TOPMOST As Long = -1
+-' 8G2 WDL constant probe: Public Const HWND_NOTOPMOST As Long = -2
+-' 8G2 WDL constant probe: Public Const HWND_BOTTOM As Long = 1
+-' 8G2 WDL constant probe: Public Const SWP_NOSIZE As Long = &H1
+-
+-' 8G2 WDL type/enum probe; original retained.
+-' Public Type POINTAPI
+-'     x As Long
+-'     y As Long
+-' End Type
+-
+-
+-' functions from user32 to capture keydown on a user control to move a form with no visible title bar
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function ReleaseCapture Lib "user32" () As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function SendMessage Lib "user32" Alias "SendMessageA" (ByVal hwnd As Long, ByVal wMsg As Long, ByVal wParam As Long, lParam As Any) As Long
+-
+-' vars for the above APIs to capture keydown on a user control to move a form with no visible title bar
+-' 8G2 WDL constant probe: Public Const WM_NCLBUTTONDOWN = &HA1
+-' 8G2 WDL constant probe: Public Const HTCAPTION = 2
+-
+-'' TwinBasic only functionality to read rawbyte PNG data from a scripting dictionary into
+-'public Enum LongPtr
+-'    [_]
+-'End Enum
+-'
+-''#If twinbasic Then
+-'    'public Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" ( _
+-'    public Declare Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" ( _
+-'        ByVal Destination As LongPtr, _
+-'        ByVal Source As LongPtr, _
+-'        ByVal Length As Long)
+-'
+-'   ' --- Cairo constants ---
+-'    'public Const CAIRO_STATUS_SUCCESS As Long = 0
+-'    '
+-'    ' --- Our context type for reading PNG data ---
+-'    public Type PngReadContext
+-'        dataPtrPixelBuffer As LongPtr
+-'        DataSize As Long
+-'        Position As Long
+-'    End Type
+-''#End If
+-
+-' functions from GDI to transfer an image from Cairo (in this case) to the Windows desktop or a window
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GetDeviceCaps Lib "gdi32" (ByVal hdc As Long, ByVal nIndex As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function CreateCompatibleDC Lib "gdi32" (ByVal hdc As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function CreateCompatibleBitmap Lib "gdi32" (ByVal hdc As Long, ByVal nWidth As Long, ByVal nHeight As Long) As Long
+-'public Declare Function DeleteObject Lib "gdi32" (ByVal hObject As Long) As Long
+-'public Declare Function DeleteDC Lib "gdi32" (ByVal hdc As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function SetDIBits Lib "gdi32" (ByVal hdc As Long, ByVal hBitmap As Long, ByVal uStartScan As Long, ByVal cScanLines As Long, lpvBits As Any, lpbi As BITMAPINFO, ByVal fuColorUse As Long) As Long
+-'public Declare Function ReleaseDC Lib "user32" (ByVal hwnd As Long, ByVal hdc As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GetDC Lib "user32" (ByVal hwnd As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function CreateDIBSection Lib "gdi32.dll" (ByVal hdc As Long, pBitmapInfo As BITMAPINFO, ByVal un As Long, ByRef lplpVoid As Any, ByVal Handle As Long, ByVal dw As Long) As Long
+-
+-
+-' vars for the functions above to transfer an image from Cairo (in this case) to the Windows desktop or a window
+-Public thisHDC As LongPtr
+ Public dataPtrPixelBuffer As Long
+-
+ Public cr As Long
+ Public surfImg As Long
+ Public surfPng As Long
+-
+-
+-' 8G2 WDL type/enum probe; original retained.
+-' Public Type BITMAPINFOHEADER
+-'     biSize As Long
+-'     biWidth As Long
+-'     biHeight As Long
+-'     biPlanes As Integer
+-'     biBitCount As Integer
+-'     biCompression As Long
+-'     biSizeImage As Long
+-'     biXPelsPerMeter As Long
+-'     biYPelsPerMeter As Long
+-'     biClrUsed As Long
+-'     biClrImportant As Long
+-' End Type
+-
+-' 8G2 WDL type/enum probe; original retained.
+-' Public Type BITMAPINFO
+-'     bmpHeader As BITMAPINFOHEADER
+-'     bmiColors As Long
+-' End Type
+-
+-' 8G2 WDL type/enum probe; original retained.
+-' Public Type BLENDFUNCTION
+-'     BlendOp As Byte
+-'     BlendFlags As Byte
+-'     SourceConstantAlpha As Byte
+-'     AlphaFormat As Byte
+-' End Type
+-
+-' 8G2 WDL constant probe: Public Const BI_RGB = 0&
+-' 8G2 WDL constant probe: Public Const AC_SRC_OVER = 0
+-' 8G2 WDL constant probe: Public Const AC_SRC_ALPHA = 1
+-
+-' vars for Cairo, unused due to something not operating quite as expected
+-' public Const CAIRO_FORMAT_ARGB32 = 0&
+-
+ Public Enum cairo_format_t
+     CAIRO_FORMAT_ARGB32 = 0
+     CAIRO_FORMAT_RGB24 = 1
+     CAIRO_FORMAT_A8 = 2
+     CAIRO_FORMAT_A1 = 3
+ End Enum
+-
+-' API declaration testing showing how to call a Cairo function embedded within Olaf's RC so I can test and compare same vbCairo and RC functions
+-' this crashes
+-' public Declare Function cairo_image_surface_create Lib "E:\vb6\transparent-Cairo-VB6\vb_cairo_sqlite.dll" (ByVal format As cairo_format_t, ByVal width As Long, ByVal height As Long) As Long
+-
+-' this does not crsh but it does not function
+-'public Declare Function cairo_image_surface_create Lib "E:\vb6\transparent-Cairo-VB6\vbcairo.dll" (ByVal format As cairo_format_t, ByVal width As Long, ByVal height As Long) As Long
+-
+-
+-
+-'general vars
+-
+-'    public Declare Function AlphaBlend Lib "msimg32.dll" ( _
+-'        ByVal hdcDest As Long, _
+-'        ByVal nXOriginDest As Long, _
+-'        ByVal nYOriginDest As Long, _
+-'        ByVal nWidthDest As Long, _
+-'        ByVal nHeightDest As Long, _
+-'        ByVal hdcSrc As Long, _
+-'        ByVal nXOriginSrc As Long, _
+-'        ByVal nYOriginSrc As Long, _
+-'        ByVal nWidthSrc As Long, _
+-'        ByVal nHeightSrc As Long, _
+-'        ByVal blendFunc As Long) As Long
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function SelectObject Lib "gdi32" (ByVal hdc As Long, ByVal hObject As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function DeleteObject Lib "gdi32" (ByVal hObject As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function DeleteDC Lib "gdi32" (ByVal hdc As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function ReleaseDC Lib "user32" (ByVal hwnd As Long, ByVal hdc As Long) As Long
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GdipGraphicsClear Lib "gdiplus" (ByVal gpGraphics As Long, ByVal argb As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GdipFlush Lib "gdiplus" (ByVal gpGraphics As Long, ByVal intention As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GdipCreateFromHDC Lib "GdiPlus.dll" (ByVal hdc As Long, GpGraphics As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GdipDrawImageRectI Lib "gdiplus" _
+-'     (ByVal Graphics As Long, _
+-'      ByVal image As Long, _
+-'      ByVal x As Long, _
+-'      ByVal y As Long, _
+-'      ByVal Width As Long, _
+-'      ByVal Height As Long) As Long
+-     
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GdipDeleteGraphics Lib "GdiPlus.dll" (ByVal Graphics As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GdipReleaseDC Lib "GdiPlus.dll" (ByVal Graphics As Long, ByVal hdc As Long) As Long
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GdiplusShutdown Lib "gdiplus" (ByVal Token As Long) As Long
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function SetWindowPos Lib "user32.dll" (ByVal hwnd As Long, ByVal hWndInsertAfter As Long, ByVal x As Long, ByVal y As Long, ByVal CX As Long, ByVal CY As Long, ByVal wFlags As Long) As Long
+-
+-Public windowLngReturn As Long
+-
+-' 8G2 WDL type/enum probe; original retained.
+-' Public Type BitmapData
+-'     Width As Long
+-'     Height As Long
+-'     Stride As Long
+-'     PixelFormat As Long
+-'     Scan0 As Long
+-'     Reserved As Long
+-' End Type
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GdipBitmapLockBits Lib "gdiplus" ( _
+-'     ByVal bitmap As Long, _
+-'     ByRef RECT As RECT, _
+-'     ByVal flags As Long, _
+-'     ByVal format As Long, _
+-'     ByRef lockedBitmapData As BitmapData) As Long
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function GdipBitmapUnlockBits Lib "gdiplus" ( _
+-'     ByVal bitmap As Long, _
+-'     ByRef lockedBitmapData As BitmapData) As Long
+-
+-' 8G2 WDL constant probe: Public Const ImageLockModeRead = &H1
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function SetCapture Lib "user32" (ByVal hwnd As Long) As Long
+-
+ Public CanvasName As String
+--- 8G3/modMain.bas
++++ 8G5/modMain.bas
+@@ -6,10 +6,7 @@
+ ' Purpose   : Test program to write images to a transparent form using Cairo and GDI+
+ '---------------------------------------------------------------------------------------
+ 
+-
+-
+ Option Explicit
+-
+ 
+ ' Stage 8D2: supported animation properties and easing curves.
+ Public Enum VisualAnimationProperty
+@@ -37,8 +34,7 @@
+     vaShutdown = 5
+     vaFailed = 6
+ End Enum
+-  
+-  
++
+ '---------------------------------------------------------------------------------------
+ ' Procedure : Main
+ ' Author    : beededea
+@@ -73,10 +69,6 @@
+ '     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Main of Module modMain"
+ 'End Sub
+ 
+-
+-
+-
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : setInvisibleFormDimensions
+ ' Author    : beededea
+@@ -167,8 +159,13 @@
+     On Error GoTo setWindowCharacteristics_Error
+     
+     'set the transparency of the underlying form with click through
++#If TWINBASIC Then
+     windowLngReturn = GetWindowLongA(fullScreenForm.hwnd, GWL_EXSTYLE)
+     SetWindowLongA fullScreenForm.hwnd, GWL_EXSTYLE, windowLngReturn Or WS_EX_LAYERED
++#Else
++    windowLngReturn = GetWindowLong(fullScreenForm.hwnd, GWL_EXSTYLE)
++    SetWindowLong fullScreenForm.hwnd, GWL_EXSTYLE, windowLngReturn Or WS_EX_LAYERED
++#End If
+     
+     If rDzOrderMode = "0" Then
+         SetWindowPos fullScreenForm.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE
+@@ -189,15 +186,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure setWindowCharacteristics of module mdlMain.bas"
+ End Sub
+ 
+-
+-
+-
+-
+-
+-
+-
+-
+-        
+ '---------------------------------------------------------------------------------------
+ ' Procedure : readImageFromDictionary
+ ' Author    : beededea
+@@ -205,7 +193,11 @@
+ ' Purpose   : This utility extracts a specified image, by key from a named collection using GDI+.
+ '---------------------------------------------------------------------------------------
+ '
++#If TWINBASIC Then
+ Public Function readImageFromDictionary(ByVal Key As String) As LongPtr
++#Else
++Public Function readImageFromDictionary(ByVal Key As String) As Long
++#End If
+ 
+     On Error GoTo readImageFromDictionary_Error
+     
+@@ -232,10 +224,6 @@
+     
+ End Function
+ 
+-
+-
+-
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : fTwipsPerPixelX
+ ' Author    : Elroy from Vbforums
+@@ -244,7 +232,11 @@
+ '---------------------------------------------------------------------------------------
+ '
+ Public Function fTwipsPerPixelX() As Single
++#If TWINBASIC Then
+     Dim hdc As LongPtr: hdc = 0
++#Else
++    Dim hdc As Long: hdc = 0
++#End If
+     Dim lPixelsPerInch As Long: lPixelsPerInch = 0
+     
+     Const LOGPIXELSX = 88              '  Logical pixels/inch in X
+@@ -271,7 +263,6 @@
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure fTwipsPerPixelX of Module Module1"
+ End Function
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : fTwipsPerPixelY
+ ' Author    : Elroy from Vbforums
+@@ -280,7 +271,11 @@
+ '---------------------------------------------------------------------------------------
+ '
+ Public Function fTwipsPerPixelY() As Single
++#If TWINBASIC Then
+     Dim hdc As LongPtr: hdc = 0
++#Else
++    Dim hdc As Long: hdc = 0
++#End If
+     Dim lPixelsPerInch As Long: lPixelsPerInch = 0
+     
+     Const LOGPIXELSY = 90        '  Logical pixels/inch in Y
+@@ -308,11 +303,6 @@
+ 
+ End Function
+ 
+-
+-
+-
+-
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : Command_Click
+ ' Author    : beededea
+@@ -339,12 +329,6 @@
+ '
+ '     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Command_Click of Form frmMain"
+ 'End Sub
+-
+-
+-
+-
+-
+-
+ 
+ '#If twinbasic Then
+ '
+@@ -419,10 +403,6 @@
+ '
+ '#End If
+ 
+-
+-
+-
+- 
+ '---------------------------------------------------------------------------------------
+ ' Procedure : Timer_Timer
+ ' Author    : beededea
+@@ -451,7 +431,6 @@
+ '     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Timer_Timer of Form frmMain"
+ 'End Sub
+ 
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : drawAlphaPngCairo
+ ' Author    : beededea
+@@ -460,12 +439,6 @@
+ '---------------------------------------------------------------------------------------
+ '
+ ' Experimental drawAlphaPngCairo is retained in legacy-not-in-project/modMain.bas.
+-
+-
+-
+-
+-
+-
+ 
+ '---------------------------------------------------------------------------------------
+ ' Procedure : addSingleImagesToImageList
+@@ -491,11 +464,6 @@
+ 
+ End Sub
+ 
+-
+-
+-
+-
+-
+ '---------------------------------------------------------------------------------------
+ ' Stage 8E3: compatibility wrapper for the demonstration application.
+ '---------------------------------------------------------------------------------------
+@@ -504,12 +472,11 @@
+     Call fullScreenForm.RedrawWidgets(raiseOnError)
+ End Sub
+ 
+-
+ ' Stage 8F: normal host shutdown, independent of the API window experiment.
+ Public Sub thisForm_Unload()
+     Unload fullScreenForm
+ End Sub
+-
++#If TWINBASIC Then
+ ' Stage 8G2: preflight the imported SDK types before entering native code.
+ ' This is a size/selected-offset sanity check, not proof of API ABI correctness.
+ Public Sub CheckWdlNativeLayout()
+@@ -577,3 +544,4 @@
+     Set store = Nothing
+     Debug.Print "Dictionary pointer round trip passed: "; CStr(retrieved)
+ End Sub
++#End If
+--- 8G3/modOther.bas
++++ 8G5/modOther.bas
+@@ -1,14 +1,13 @@
+ Attribute VB_Name = "modOther"
+ Option Explicit
+ 
+-' 8G2 retained: project alias of GetObjectA; optional picture helper.
++#If TWINBASIC Then
+ Private Declare PtrSafe Function GetObjectAPI Lib "gdi32" Alias "GetObjectA" ( _
+       ByVal hObject As LongPtr, _
+       ByVal nCount As Long, _
+       lpObject As Any _
+    ) As Long
+ 
+-' 8G2 retained: project alias of CreateDCA; optional picture helper.
+ Private Declare PtrSafe Function CreateDCAsNull Lib "gdi32" Alias "CreateDCA" ( _
+       ByVal lpDriverName As String, _
+       lpDeviceName As Any, _
+@@ -26,15 +25,6 @@
+     bmBits As LongPtr
+ End Type
+ 
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function BitBlt Lib "gdi32" ( _
+-'        ByVal hDestDC As Long, _
+-'        ByVal x As Long, ByVal y As Long, _
+-'        ByVal nWidth As Long, ByVal nHeight As Long, _
+-'        ByVal hSrcDC As Long, _
+-'        ByVal xSrc As Long, ByVal ySrc As Long, _
+-'        ByVal dwRop As Long) As Long
+-
+ '---------------------------------------------------------------------------------------
+ ' Procedure : HBitmapFromPicture
+ ' Author    : beededea
+@@ -51,10 +41,60 @@
+    Dim lhBmpCopyOld As LongPtr
+    Dim lhBmpOld As LongPtr
+    Dim lhDCC As LongPtr
++#Else
++Private Declare Function GetObjectAPI Lib "gdi32" Alias "GetObjectA" ( _
++      ByVal hObject As Long, _
++      ByVal nCount As Long, _
++      lpObject As Any _
++   ) As Long
++
++Private Declare Function CreateDCAsNull Lib "gdi32" Alias "CreateDCA" ( _
++      ByVal lpDriverName As String, _
++      lpDeviceName As Any, _
++      lpOutput As Any, _
++      lpInitData As Any _
++    ) As Long
++    
++Private Type tBitmap
++    bmType As Long
++    bmWidth As Long
++    bm_Height As Long
++    bmWidthBytes As Long
++    bmPlanes As Integer
++    bmBitsPixel As Integer
++    bmBits As Long
++End Type
++
++Private Declare Function BitBlt Lib "gdi32" ( _
++       ByVal hDestDC As Long, _
++       ByVal x As Long, ByVal y As Long, _
++       ByVal nWidth As Long, ByVal nHeight As Long, _
++       ByVal hSrcDC As Long, _
++       ByVal xSrc As Long, ByVal ySrc As Long, _
++       ByVal dwRop As Long) As Long
++
++'---------------------------------------------------------------------------------------
++' Procedure : HBitmapFromPicture
++' Author    : beededea
++' Date      : 02/04/2026
++' Purpose   :
++'---------------------------------------------------------------------------------------
++'
++Public Function HBitmapFromPicture(picThis As IPicture) As Long
++
++   ' Create a copy of the bitmap:
++   Dim lhDC As Long
++   Dim lhDCCopy As Long
++   Dim lhBmpCopy As Long
++   Dim lhBmpCopyOld As Long
++   Dim lhBmpOld As Long
++   Dim lhDCC As Long
++#End If
+    Dim tBM As tBitmap
+ 
+     On Error GoTo HBitmapFromPicture_Error
+ 
++#If TWINBASIC Then
+ #If Win64 Then
+    If LenB(tBM) <> 32 Then Err.Raise 5, , "BITMAP layout mismatch"
+ #Else
+@@ -62,6 +102,10 @@
+ #End If
+    GetObjectAPI picThis.Handle, LenB(tBM), tBM
+    lhDCC = CreateDCAsNull("DISPLAY", ByVal vbNullPtr, ByVal vbNullPtr, ByVal vbNullPtr)
++#Else
++   GetObjectAPI picThis.Handle, Len(tBM), tBM
++   lhDCC = CreateDCAsNull("DISPLAY", ByVal 0&, ByVal 0&, ByVal 0&)
++#End If
+    lhDC = CreateCompatibleDC(lhDCC)
+    lhBmpOld = SelectObject(lhDC, picThis.Handle)
+ 
+--- 8G3/modSubClass.bas
++++ 8G5/modSubClass.bas
+@@ -8,27 +8,25 @@
+ 
+ Option Explicit
+ 
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function SetWindowLong Lib "user32" Alias "SetWindowLongA" _
+-'     (ByVal hwnd As Long, ByVal nIndex As Long, ByVal dwNewLong As Long) As Long
++#If TWINBASIC = 0 Then
++Public Declare Function SetWindowLong Lib "user32" Alias "SetWindowLongA" _
++    (ByVal hwnd As Long, ByVal nIndex As Long, ByVal dwNewLong As Long) As Long
+ 
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Public Declare Function CallWindowProc Lib "user32" Alias "CallWindowProcA" _
+-'     (ByVal lpPrevWndFunc As Long, ByVal hwnd As Long, ByVal Msg As Long, _
+-'      ByVal wParam As Long, ByVal lParam As Long) As Long
++Public Declare Function CallWindowProc Lib "user32" Alias "CallWindowProcA" _
++    (ByVal lpPrevWndFunc As Long, ByVal hwnd As Long, ByVal Msg As Long, _
++     ByVal wParam As Long, ByVal lParam As Long) As Long
+ 
+-' 8G2 WDL constant probe: Public Const GWL_WNDPROC = -4
++Public Const GWL_WNDPROC = -4
+ 
+-
+-' 8G2 WDL probe: original declaration retained for comparison.
+-' Private Declare Function IsWindow Lib "user32" (ByVal hwnd As Long) As Long
++Private Declare Function IsWindow Lib "user32" (ByVal hwnd As Long) As Long
++#End If
+ Private mInput As cWidgetInput
++#If TWINBASIC Then
+ Private mHookHwnd As LongPtr
+ Private mPreviousProc As LongPtr
+ Private mHookProc As LongPtr
+ 
+-
+-' Only the WNDPROC slot is pointer-sized; window style values remain Long.
++' WNDPROC is a native pointer; WDL window-style API signatures are handled separately.
+ Private Function GetWidgetWindowProc(ByVal hwnd As LongPtr, ByVal index As Long) As LongPtr
+ #If Win64 Then
+     GetWidgetWindowProc = GetWindowLongPtrA(hwnd, index)
+@@ -46,26 +44,55 @@
+ End Function
+ 
+ Private Function ProcAddress(ByVal address As LongPtr) As LongPtr
++#Else
++Private mHookHwnd As Long
++Private mPreviousProc As Long
++Private mHookProc As Long
++
++' WidgetWorks owns the native capture for a Canvas drag. In twinBASIC
++' forwarding the handled WM_LBUTTONDOWN to the original form procedure
++' was observed to generate WM_CAPTURECHANGED even with the same HWND.
++' Consume only the owned drag gesture; forward ordinary form messages.
++Private Const WM_MOUSEMOVE = &H200
++Private Const WM_LBUTTONDOWN = &H201
++Private Const WM_LBUTTONUP = &H202
++
++Private Function ProcAddress(ByVal address As Long) As Long
++#End If
+     ProcAddress = address
+ End Function
+ 
+ ' One active native subclass at a time in this demonstration bridge.
+ Public Sub AttachWidgetInput(ByVal inputHost As cWidgetInput)
++#If TWINBASIC Then
+     Dim hwnd As LongPtr, previous As LongPtr, callback As LongPtr
++#Else
++    Dim hwnd As Long, previous As Long, callback As Long
++#End If
+     If Not mInput Is Nothing Then Err.Raise 5, "AttachWidgetInput", "Native input already attached"
+     If inputHost Is Nothing Then Err.Raise 5, "AttachWidgetInput", "Input controller required"
+     hwnd = inputHost.WindowHandle
+     If hwnd = 0 Then Err.Raise 5, "AttachWidgetInput", "Input not initialised"
+     If IsWindow(hwnd) = 0 Then Err.Raise 5, "AttachWidgetInput", "Invalid window"
+     callback = ProcAddress(AddressOf SubclassProc)
++#If TWINBASIC Then
+     previous = SetWidgetWindowProc(hwnd, GWL_WNDPROC, callback)
++#Else
++    previous = SetWindowLong(hwnd, GWL_WNDPROC, callback)
++#End If
+     If previous = 0 Then Err.Raise 5, "AttachWidgetInput", "SetWindowLong failed: " & Err.LastDllError
+     mHookHwnd = hwnd
+     mPreviousProc = previous
++#If TWINBASIC Then
+     mHookProc = GetWidgetWindowProc(hwnd, GWL_WNDPROC)
++#Else
++    mHookProc = GetWindowLong(hwnd, GWL_WNDPROC)
++#End If
+     If mHookProc = 0 Then mHookProc = callback
+     Set mInput = inputHost
++#If TWINBASIC Then
+     Debug.Print "Subclass HWND=" & CStr(mHookHwnd) & "; previous=" & CStr(mPreviousProc) & "; installed=" & CStr(mHookProc)
++#End If
+ End Sub
+ 
+ Public Sub DetachWidgetInput(ByVal inputHost As cWidgetInput)
+@@ -73,8 +100,13 @@
+     If Not mInput Is inputHost Then Err.Raise 5, "DetachWidgetInput", "Wrong input controller"
+     If IsWindow(mHookHwnd) <> 0 Then
+         ' Do not silently overwrite another subclass installed after ours.
++#If TWINBASIC Then
+         If GetWidgetWindowProc(mHookHwnd, GWL_WNDPROC) <> mHookProc Then Err.Raise 5, "DetachWidgetInput", "Another subclass is above this hook"
+         If SetWidgetWindowProc(mHookHwnd, GWL_WNDPROC, mPreviousProc) = 0 Then Err.Raise 5, "DetachWidgetInput", "Could not restore window procedure"
++#Else
++        If GetWindowLong(mHookHwnd, GWL_WNDPROC) <> mHookProc Then Err.Raise 5, "DetachWidgetInput", "Another subclass is above this hook"
++        If SetWindowLong(mHookHwnd, GWL_WNDPROC, mPreviousProc) = 0 Then Err.Raise 5, "DetachWidgetInput", "Could not restore window procedure"
++#End If
+     End If
+     Set mInput = Nothing
+     mHookHwnd = 0
+@@ -82,6 +114,7 @@
+     mHookProc = 0
+ End Sub
+ 
++#If TWINBASIC Then
+ ' WidgetWorks owns the native capture for a Canvas drag. In twinBASIC
+ ' forwarding the handled WM_LBUTTONDOWN to the original form procedure
+ ' was observed to generate WM_CAPTURECHANGED even with the same HWND.
+@@ -90,8 +123,17 @@
+ ' AddressOf requires a standard-module callback in VB6. Keep the callback thin.
+ Public Function SubclassProc(ByVal hwnd As LongPtr, ByVal Msg As Long, _
+     ByVal wParam As LongPtr, ByVal lParam As LongPtr) As LongPtr
++#Else
++' AddressOf requires a standard-module callback in VB6. Keep the callback thin.
++Public Function SubclassProc(ByVal hwnd As Long, ByVal Msg As Long, _
++    ByVal wParam As Long, ByVal lParam As Long) As Long
++#End If
+     Dim inputHost As cWidgetInput
++#If TWINBASIC Then
+     Dim previous As LongPtr
++#Else
++    Dim previous As Long
++#End If
+     Dim ownedDragMessage As Boolean
+     Dim wasDragging As Boolean
+     previous = mPreviousProc
+@@ -118,7 +160,11 @@
+ ForwardMessage:
+     On Error GoTo 0
+     If previous <> 0 And IsWindow(hwnd) <> 0 Then
++#If TWINBASIC Then
+         SubclassProc = CallWindowProcA(previous, hwnd, Msg, wParam, lParam)
++#Else
++        SubclassProc = CallWindowProc(previous, hwnd, Msg, wParam, lParam)
++#End If
+     End If
+     Exit Function
+ Callback_Error:

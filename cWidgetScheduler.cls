@@ -18,8 +18,13 @@ Option Explicit
 ' the scene, then calls DispatchAnimationNotifications on the same UI thread.
 ' The host owns this scheduler; the engine does not retain it (no COM cycle).
 ' Currency is an eight-byte LARGE_INTEGER buffer; its scale cancels in the ratio.
+#If TWINBASIC Then
+Private Declare PtrSafe Function QueryPerformanceCounter Lib "kernel32" (ByRef counter As Currency) As Long
+Private Declare PtrSafe Function QueryPerformanceFrequency Lib "kernel32" (ByRef frequency As Currency) As Long
+#Else
 Private Declare Function QueryPerformanceCounter Lib "kernel32" (ByRef counter As Currency) As Long
 Private Declare Function QueryPerformanceFrequency Lib "kernel32" (ByRef frequency As Currency) As Long
+#End If
 
 Private mEngine As cWidgetEngine
 Private mSchedulerReady As Boolean
@@ -214,7 +219,6 @@ Public Sub AdvanceVisualAnimations()
         End If
     Next i
 End Sub
-
 
 ' Swap the queue before dispatch. Callbacks may add/cancel tracks, remove
 ' visuals, or shut down the host. New notifications wait for the next frame.

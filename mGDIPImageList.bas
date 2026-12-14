@@ -9,11 +9,11 @@ Attribute VB_Name = "mGDIPImageList"
 Option Explicit
 
 ' Stage 8C1: three destination points describe a transformed image.
+#If TWINBASIC = 0 Then
 Private Type VisualPointF
     x As Single
     y As Single
 End Type
-
 
 ' Stage 8E4: isolated group compositing (host-space coordinates in pixels).
 Private Type CompositeRectF
@@ -30,8 +30,30 @@ Public Declare Function GdipSetPageUnit Lib "gdiplus" _
     (ByVal graphics As Long, ByVal unit As Long) As Long
 Private Declare Function GdipBitmapGetPixel Lib "gdiplus" _
     (ByVal bitmap As Long, ByVal x As Long, ByVal y As Long, ByRef argb As Long) As Long
+#End If
 Private Const MaxCompositeBytes As Double = 268435456# ' 256 MiB per temporary bitmap
 
+#If TWINBASIC Then
+Public Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (Dest As Any, Src As Any, ByVal cb As LongPtr)
+
+Private Declare PtrSafe Function OleCreatePictureIndirect Lib "oleaut32" _
+    (ByRef PicDesc As PICTDESC, _
+     ByRef RefIID As GUID, _
+     ByVal fPictureOwnsHandle As Long, _
+     ByRef IPic As StdPicture) As Long
+
+' ===========================
+' GDI+
+' ===========================
+
+Private Declare PtrSafe Function GdipGetImageEncoders Lib "gdiplus" (ByVal numEncoders As Long, ByVal Size As Long, encoders As Any) As GpStatus
+
+' APIs image cropping
+
+' Windows constants Start
+
+' global GDI+ Types START
+#Else
 Private Declare Function GdipDrawImagePointsRect Lib "gdiplus" _
     (ByVal gpGraphics As Long, ByVal image As Long, _
      ByRef points As VisualPointF, ByVal count As Long, _
@@ -135,6 +157,7 @@ Private Type BITMAPINFO
     bmiHeader As BITMAPINFOHEADER
     bmiColors(0 To 0) As Long
 End Type
+#End If
 
 Private Type CLSID
    Data1 As Long
@@ -143,6 +166,24 @@ Private Type CLSID
    Data4(0 To 7) As Byte
 End Type
 
+#If TWINBASIC Then
+Private Type ImageCodecInfo
+   ClassID As CLSID
+   FormatID As CLSID
+   CodecName As LongPtr      ' String Pointer; const WCHAR*
+   DllName As LongPtr        ' String Pointer; const WCHAR*
+   FormatDescription As LongPtr ' String Pointer; const WCHAR*
+   FilenameExtension As LongPtr ' String Pointer; const WCHAR*
+   MimeType As LongPtr       ' String Pointer; const WCHAR*
+   flags As ImageCodecFlags   ' Should be a Long equivalent
+   Version As Long
+   SigCount As Long
+   SigSize As Long
+   SigPattern As LongPtr      ' Byte Array Pointer; BYTE*
+   SigMask As LongPtr         ' Byte Array Pointer; BYTE*
+End Type
+
+#Else
 Private Type ImageCodecInfo
    ClassID As CLSID
    FormatID As CLSID
@@ -162,9 +203,8 @@ End Type
 Private Type ColorMatrix
     m(0 To 4, 0 To 4) As Single
 End Type
+#End If
 ' global GDI+ Types END
-
-
 
 Private Type GUID
     Data1 As Long
@@ -173,6 +213,19 @@ Private Type GUID
     Data4(0 To 7) As Byte
 End Type
 
+#If TWINBASIC Then
+Private Type PICTDESC
+    cbSizeofStruct As Long
+    picType As Long
+    hImage As LongPtr
+    hPalette As LongPtr
+#If Not Win64 Then
+    reservedUnionTail As Long ' Win32 union also accommodates metafile dimensions.
+#End If
+End Type
+
+' global GDI+ Enums START
+#Else
 Private Type PICTDESC
     cbSizeofStruct As Long
     picType As Long
@@ -191,6 +244,7 @@ Private Enum GDIPLUS_UNIT
     UnitDocument
     UnitMillimeter
 End Enum
+#End If
 
 ' NOTE: Enums evaluate to a Long
 Private Enum GpStatus   ' aka Status
@@ -231,6 +285,14 @@ Private Enum ImageCodecFlags
    ImageCodecFlagsUser = &H40000
 End Enum
 
+#If TWINBASIC Then
+' Enum vars for GDI+ colour matrix STARTS
+ 
+' Enum vars for GDI+ colour matrix ENDS
+
+Public lngGDI As LongPtr
+Private gdipInit As GdiplusStartupInput
+#Else
 Public Enum SmoothingModeEnum
     SmoothingModeDefault = 0&
     SmoothingModeHighSpeed = 1&
@@ -261,6 +323,7 @@ End Enum
 
 Public lngGDI As Long
 Private gdipInit As GDIPLUS_STARTINPUT
+#End If
 
 '#If TWINBASIC Then
 '    ' Wrapper around TwinBasic's collection
@@ -272,7 +335,6 @@ Private gdipInit As GDIPLUS_STARTINPUT
 
 ' counter for each usage of the class
 Public gGdipImageListInstanceCount As Long
-
 
 '------------------------------------------------------ STARTS
 ' APIs, constants and types defined for determining existence of files and folders
@@ -289,12 +351,30 @@ Private Type OFSTRUCT
     szPathName(OFS_MAXPATHNAME) As Byte
 End Type
      
+#If TWINBASIC Then
+Private Declare PtrSafe Function OpenFile Lib "kernel32" (ByVal lpFileName As String, _
+                            lpReOpenBuff As OFSTRUCT, ByVal wStyle As Long) As Long
+'------------------------------------------------------ ENDS
+
+'---------------------------------------------------------------------------------------
+' Procedure : fBmpToStdPicture
+' Author    : beededea
+' Date      : 05/01/2026
+' Purpose   : Obtain a stdPicture handle to a bitmap image from collection or provided by a GDIP function
+'---------------------------------------------------------------------------------------
+'
+Public Function fBmpToStdPicture(ByVal lhImageBitmap As LongPtr, ByVal Width As Long, ByVal Height As Long) As StdPicture
+
+    Dim hDC As LongPtr: hDC = 0
+    Dim hDibBitmap As LongPtr: hDibBitmap = 0
+    Dim hOld As LongPtr: hOld = 0
+    Dim lhGraphics As LongPtr: lhGraphics = 0
+#Else
 Private Declare Function OpenFile Lib "kernel32" (ByVal lpFileName As String, _
                             lpReOpenBuff As OFSTRUCT, ByVal wStyle As Long) As Long
 Private Declare Function PathFileExists Lib "shlwapi" Alias "PathFileExistsA" (ByVal pszPath As String) As Long
 Private Declare Function PathIsDirectory Lib "shlwapi" Alias "PathIsDirectoryA" (ByVal pszPath As String) As Long
 '------------------------------------------------------ ENDS
-
 
 '---------------------------------------------------------------------------------------
 ' Procedure : fBmpToStdPicture
@@ -309,6 +389,7 @@ Public Function fBmpToStdPicture(ByVal lhImageBitmap As Long, ByVal Width As Lon
     Dim hDibBitmap As Long: hDibBitmap = 0
     Dim hOld As Long: hOld = 0
     Dim lhGraphics As Long: lhGraphics = 0
+#End If
     Dim dx As Long: dx = 0
     Dim dy As Long: dy = 0
     
@@ -367,7 +448,6 @@ fBmpToStdPicture_CleanUp:
 
 End Function
 
-
 '---------------------------------------------------------------------------------------
 ' Procedure : fCreateNewGdipDIBsection
 ' Author    : beededea
@@ -375,10 +455,19 @@ End Function
 ' Purpose   : create an alpha channel RGB DIB bitmap
 '---------------------------------------------------------------------------------------
 '
+#If TWINBASIC Then
+Private Function fCreateNewGdipDIBsection(ByVal CX As Long, ByVal CY As Long, ByRef hDC As LongPtr) As LongPtr
+#Else
 Private Function fCreateNewGdipDIBsection(ByVal CX As Long, ByVal CY As Long, ByRef hDC As Long) As Long
+#End If
     Dim bmi As BITMAPINFO
+#If TWINBASIC Then
+    Dim bits As LongPtr: bits = 0
+    Dim hBmpMemory As LongPtr: hBmpMemory = 0
+#Else
     Dim bits As Long: bits = 0
     Dim hBmpMemory As Long: hBmpMemory = 0
+#End If
     
     On Error GoTo fCreateNewGdipDIBsection_Error
 
@@ -406,7 +495,6 @@ fCreateNewGdipDIBsection_Error:
      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure fCreateNewGdipDIBsection of BAS Module mGDIPImageList"
 End Function
 
-
 '---------------------------------------------------------------------------------------
 ' Procedure : fOleCreatePicFromHBitmap
 ' Author    : beededea
@@ -414,7 +502,11 @@ End Function
 ' Purpose   : Creates a VB compatible stdPicture Object from a handle to a bitmap
 '---------------------------------------------------------------------------------------
 '
+#If TWINBASIC Then
+Private Function fOleCreatePicFromHBitmap(ByVal hBmp As LongPtr) As StdPicture
+#Else
 Private Function fOleCreatePicFromHBitmap(ByVal hBmp As Long) As StdPicture
+#End If
     Dim pic As PICTDESC
     Dim IID_IPicture As GUID
     Dim oPicture As StdPicture
@@ -422,8 +514,19 @@ Private Function fOleCreatePicFromHBitmap(ByVal hBmp As Long) As StdPicture
     On Error GoTo fOleCreatePicFromHBitmap_Error
 
     ' Initialize the PICTDESC structure
+#If TWINBASIC Then
+#If Win64 Then
+    If LenB(pic) <> 24 Then Err.Raise 5, , "PICTDESC layout mismatch"
+#Else
+    If LenB(pic) <> 20 Then Err.Raise 5, , "PICTDESC layout mismatch"
+#End If
+#End If
     With pic
+#If TWINBASIC Then
+        .cbSizeofStruct = LenB(pic)
+#Else
         .cbSizeofStruct = Len(pic)
+#End If
         .picType = 1 ' PICTYPE_BITMAP
         .hImage = hBmp
     End With
@@ -486,9 +589,6 @@ ReadBytesFromFile_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure ReadBytesFromFile of BAS Module mGDIPImageList"
 End Function
 
-
-
-
 '---------------------------------------------------------------------------------------
 ' Procedure : GetEncoderClsid
 ' Author    : beededea
@@ -530,14 +630,29 @@ Private Function GetEncoderClsid(strMimeType As String, ClassID As CLSID) As Lon
    If Size = 0 Then Exit Function ' Failed!
 
    ' Allocate room for the arrays dynamically
+#If TWINBASIC Then
+   If num <= 0 Or Size <= 0 Then Exit Function
+#End If
    ReDim ICI(1 To num) As ImageCodecInfo
+#If TWINBASIC Then
+#If Win64 Then
+   If LenB(ICI(1)) <> 104 Then Err.Raise 5, , "ImageCodecInfo layout mismatch"
+#Else
+   If LenB(ICI(1)) <> 76 Then Err.Raise 5, , "ImageCodecInfo layout mismatch"
+#End If
+   If CDbl(LenB(ICI(1))) * num > Size Then Err.Raise 5, , "Encoder buffer size mismatch"
+#End If
    ReDim Buffer(1 To Size) As Byte
 
    ' Get the array and string data
    Call GdipGetImageEncoders(num, Size, Buffer(1))
    
    ' Copy the class headers
+#If TWINBASIC Then
+   Call CopyMemory(ICI(1), Buffer(1), (CLngPtr(LenB(ICI(1))) * num))
+#Else
    Call CopyMemory(ICI(1), Buffer(1), (Len(ICI(1)) * num))
+#End If
 
    ' Loop through all the codecs
    For i = 1 To num
@@ -561,8 +676,6 @@ GetEncoderClsid_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure GetEncoderClsid of BAS Module mGDIPImageList"
 End Function
 
-
-
 '---------------------------------------------------------------------------------------
 ' Procedure : PtrToStrW
 ' Author    : From www.mvps.org/vbnet...I think
@@ -571,18 +684,31 @@ End Function
 '             and returns a normal VB BSTR used in GetEncoderClsid above
 '---------------------------------------------------------------------------------------
 '
+#If TWINBASIC Then
+Private Function PtrToStrW(ByVal lpsz As LongPtr) As String
+#Else
 Private Function PtrToStrW(ByVal lpsz As Long) As String
+#End If
     Dim sOut As String: sOut = 0
     Dim lLen As Long: lLen = 0
 
     On Error GoTo PtrToStrW_Error
 
+#If TWINBASIC Then
+    If lpsz = 0 Then Exit Function
+#End If
     lLen = lstrlenW(lpsz)
 
     If (lLen > 0) Then
+#If TWINBASIC Then
+        sOut = String$(lLen, vbNullChar)
+        Call CopyMemory(ByVal StrPtr(sOut), ByVal lpsz, CLngPtr(lLen) * 2)
+        PtrToStrW = sOut
+#Else
         sOut = StrConv(String$(lLen, vbNullChar), vbUnicode)
         Call CopyMemory(ByVal sOut, ByVal lpsz, lLen * 2)
         PtrToStrW = StrConv(sOut, vbFromUnicode)
+#End If
     End If
 
     On Error GoTo 0
@@ -601,8 +727,13 @@ End Function
 ' Purpose   : Creates the scaled image with quality and opacity attributes
 '---------------------------------------------------------------------------------------
 '
+#If TWINBASIC Then
+Private Function createGdipBitmap(SrcImg As LongPtr, dxSrc As Long, dySrc As Long, dxDst As Long, dyDst As Long, Opacity As Integer) As LongPtr
+    Dim img As LongPtr, Ctx As LongPtr, imgAttr As LongPtr
+#Else
 Private Function createGdipBitmap(SrcImg As Long, dxSrc As Long, dySrc As Long, dxDst As Long, dyDst As Long, Opacity As Integer) As Long
     Dim img As Long, Ctx As Long, imgAttr As Long
+#End If
     Dim clrMatrix As ColorMatrix
     Dim status As Long, errNumber As Long, errDescription As String
 
@@ -620,13 +751,23 @@ Private Function createGdipBitmap(SrcImg As Long, dxSrc As Long, dySrc As Long, 
     clrMatrix.m(3, 3) = CSng(CDbl(Opacity) / 100#)
     clrMatrix.m(4, 4) = 1!
 
+' WDL scan0 is ByRef As Any; explicitly pass a null address.
+' The VB6 declaration already takes its scan pointer ByVal.
+#If TWINBASIC Then
+    Call CheckImageLoadStatus(GdipCreateBitmapFromScan0(dxDst, dyDst, dxDst * 4, PixelFormat32bppPARGB, ByVal vbNullPtr, img), "Allocate resized bitmap")
+#Else
     Call CheckImageLoadStatus(GdipCreateBitmapFromScan0(dxDst, dyDst, dxDst * 4, PixelFormat32bppPARGB, 0, img), "Allocate resized bitmap")
+#End If
     Call CheckImageLoadStatus(GdipGetImageGraphicsContext(img, Ctx), "Create resize Graphics")
     Call CheckImageLoadStatus(GdipSetPixelOffsetMode(Ctx, 3), "Set pixel offset")
     Call CheckImageLoadStatus(GdipSetInterpolationMode(Ctx, 7), "Set high-quality bicubic interpolation")
     Call CheckImageLoadStatus(GdipSetSmoothingMode(Ctx, SmoothingModeHighQuality), "Set smoothing")
     Call CheckImageLoadStatus(GdipCreateImageAttributes(imgAttr), "Create resize attributes")
+#If TWINBASIC Then
+    Call CheckImageLoadStatus(GdipSetImageAttributesColorMatrix(imgAttr, ColorAdjustTypeBitmap, 1, clrMatrix, ByVal vbNullPtr, ColorMatrixFlagsDefault), "Set resize colour matrix")
+#Else
     Call CheckImageLoadStatus(GdipSetImageAttributesColorMatrix(imgAttr, ColorAdjustTypeBitmap, 1, clrMatrix, ByVal 0&, ColorMatrixFlagsDefault), "Set resize colour matrix")
+#End If
     Call CheckImageLoadStatus(GdipDrawImageRectRectI(Ctx, SrcImg, 0, 0, dxDst, dyDst, 0, 0, dxSrc, dySrc, 2, imgAttr, 0, 0), "Draw resized bitmap")
 
     status = GdipDisposeImageAttributes(imgAttr)
@@ -653,8 +794,13 @@ End Sub
 
 ' Stage 8F: the decoder receives a Unicode filename, not an arbitrary Byte-array pointer.
 ' The independent resized bitmap is the only image retained by the caller.
+#If TWINBASIC Then
+Private Function LoadScaledFileBitmap(ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, ByVal ImageOpacity As Integer) As LongPtr
+    Dim img As LongPtr, picBitmap As LongPtr, dx As Long, dy As Long
+#Else
 Private Function LoadScaledFileBitmap(ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, ByVal ImageOpacity As Integer) As Long
     Dim img As Long, picBitmap As Long, dx As Long, dy As Long
+#End If
     Dim status As Long, errNumber As Long, errDescription As String
 
     On Error GoTo Failed
@@ -681,7 +827,11 @@ End Function
 
 ' Retain the original public entry points; the old stream implementation is archived.
 Public Sub resizeAndLoadImgToDict(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer)
+#If TWINBASIC Then
+    Dim thisKey As String, picBitmap As LongPtr, status As Long
+#Else
     Dim thisKey As String, picBitmap As Long, status As Long
+#End If
     Dim errNumber As Long, errDescription As String
 
     On Error GoTo Failed
@@ -705,7 +855,11 @@ Failed:
 End Sub
 
 ' Compatibility entry point used by the experimental TB image list (not in the 8F build).
+#If TWINBASIC Then
+Public Function loadResizeGDIPImage(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer) As LongPtr
+#Else
 Public Function loadResizeGDIPImage(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer) As Long
+#End If
     loadResizeGDIPImage = LoadScaledFileBitmap(strFilename, Width, Height, ImageOpacity)
 End Function
 
@@ -723,7 +877,11 @@ Public Sub initialiseGDIPStartup()
     If lngGDI <> 0 Then Exit Sub
 
     gdipInit.GdiplusVersion = 1
+#If TWINBASIC Then
+    If GdiplusStartup(lngGDI, gdipInit, ByVal vbNullPtr) <> 0 Then
+#Else
     If GdiplusStartup(lngGDI, gdipInit, ByVal 0&) <> 0 Then
+#End If
         MsgBox "Error loading GDI+", vbCritical
     End If
 
@@ -735,7 +893,6 @@ initialiseGDIPStartup_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure initialiseGDIPStartup of BAS Module mGDIPImageList"
 
 End Sub
-
 
 '---------------------------------------------------------------------------------------
 ' Procedure : shutdownGdiplus
@@ -758,10 +915,6 @@ shutdownGdiplus_Error:
 
      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure shutdownGdiplus of Module mGDIPImageList"
 End Sub
-
-
-
-
 
 '---------------------------------------------------------------------------------------
 ' Procedure : fFExists
@@ -793,8 +946,6 @@ fFExists_Error:
     
 End Function
 
-
-
 '---------------------------------------------------------------------------------------
 ' Procedure : fDirExists
 ' Author    : zeezee https://www.vbforums.com/member.php?90054-zeezee
@@ -805,8 +956,13 @@ End Function
 Public Function fDirExists(ByVal pstrFolder As String) As Boolean
    On Error GoTo fDirExists_Error
 
+#If TWINBASIC Then
+    fDirExists = (PathFileExistsA(pstrFolder) = 1)
+    If fDirExists Then fDirExists = (PathIsDirectoryA(pstrFolder) <> 0)
+#Else
     fDirExists = (PathFileExists(pstrFolder) = 1)
     If fDirExists Then fDirExists = (PathIsDirectory(pstrFolder) <> 0)
+#End If
 
    On Error GoTo 0
    Exit Function
@@ -818,12 +974,15 @@ End Function
 
 '
 
-
 '---------------------------------------------------------------------------------------
 ' Stage 5: draw a visual without allocating or altering its source bitmap.
 ' gpGraphics is borrowed from the physical host. Opacity is a fraction (0 to 1).
 '---------------------------------------------------------------------------------------
+#If TWINBASIC Then
+Public Sub GetVisualBitmapSize(ByVal img As LongPtr, ByRef dx As Long, ByRef dy As Long)
+#Else
 Public Sub GetVisualBitmapSize(ByVal img As Long, ByRef dx As Long, ByRef dy As Long)
+#End If
     Dim status As Long
     status = GdipGetImageWidth(img, dx)
     If status <> 0 Then Err.Raise vbObjectError + 2010, , "GdipGetImageWidth: " & status
@@ -855,14 +1014,25 @@ Public Sub GetVisualRotation(ByVal degrees As Single, _
     If Abs(Abs(sine) - 1#) < 0.000000000001 Then sine = Sgn(sine)
 End Sub
 
+#If TWINBASIC Then
+Public Sub DrawVisualBitmap(ByVal gpGraphics As LongPtr, ByVal img As LongPtr, _
+                            ByVal visual As IVisual, _
+                            ByVal dx As Long, ByVal dy As Long, ByVal opacity As Double)
+    Dim imageAttr As LongPtr
+#Else
 Public Sub DrawVisualBitmap(ByVal gpGraphics As Long, ByVal img As Long, _
                             ByVal visual As IVisual, _
                             ByVal dx As Long, ByVal dy As Long, ByVal opacity As Double)
     Dim imageAttr As Long
+#End If
     Dim matrix As ColorMatrix
     Dim srcWidth As Long, srcHeight As Long
     Dim status As Long, cleanupStatus As Long
+#If TWINBASIC Then
+    Dim points(0 To 2) As POINTF
+#Else
     Dim points(0 To 2) As VisualPointF
+#End If
     Dim x0 As Double, y0 As Double
     Dim x1 As Double, y1 As Double
     Dim x2 As Double, y2 As Double
@@ -912,8 +1082,13 @@ Public Sub DrawVisualBitmap(ByVal gpGraphics As Long, ByVal img As Long, _
 
             status = GdipCreateImageAttributes(imageAttr)
             If status = 0 Then
+#If TWINBASIC Then
+                status = GdipSetImageAttributesColorMatrix(imageAttr, ColorAdjustTypeBitmap, _
+                            1, matrix, ByVal vbNullPtr, ColorMatrixFlagsDefault)
+#Else
                 status = GdipSetImageAttributesColorMatrix(imageAttr, ColorAdjustTypeBitmap, _
                             1, matrix, ByVal 0&, ColorMatrixFlagsDefault)
+#End If
             End If
         End If
 
@@ -962,12 +1137,25 @@ End Sub
 
 ' Scratch pixels correspond to host pixels, with an integer translation.
 ' All allocations are owned by this pass, not by the image resource list.
+#If TWINBASIC Then
+Public Sub DrawCompositeCanvas(ByVal destination As LongPtr, ByVal canvas As clsWidgetCanvas, _
+                               ByVal opacity As Double)
+#Else
 Public Sub DrawCompositeCanvas(ByVal destination As Long, ByVal canvas As clsWidgetCanvas, _
                                ByVal opacity As Double)
+#End If
     Dim minX As Double, minY As Double, maxX As Double, maxY As Double
+#If TWINBASIC Then
+    Dim clip As RECTF
+#Else
     Dim clip As CompositeRectF
+#End If
     Dim x As Long, y As Long, width As Long, height As Long
+#If TWINBASIC Then
+    Dim bitmap As LongPtr, graphics As LongPtr, imageAttr As LongPtr
+#Else
     Dim bitmap As Long, graphics As Long, imageAttr As Long
+#End If
     Dim matrix As ColorMatrix
     Dim status As Long, errNumber As Long, errDescription As String
     If opacity <= 0# Then Exit Sub
@@ -978,6 +1166,17 @@ Public Sub DrawCompositeCanvas(ByVal destination As Long, ByVal canvas As clsWid
     minX = Int(minX) - 2#: minY = Int(minY) - 2#
     maxX = -Int(-maxX) + 2#: maxY = -Int(-maxY) + 2#
     Call CheckCompositeStatus(GdipGetVisibleClipBounds(destination, clip), "GetVisibleClipBounds")
+#If TWINBASIC Then
+    ' GDI+ returns X, Y, Width, Height in the four RECTF slots.
+    ' Right and Bottom here hold dimensions, NOT absolute edge coordinates.
+    If clip.Right <= 0! Or clip.Bottom <= 0! Then Exit Sub
+    ' Only the real destination's visible rectangle constrains allocation.
+    ' For a nested group this is the enclosing group's scratch surface.
+    If minX < Int(CDbl(clip.Left)) Then minX = Int(CDbl(clip.Left))
+    If minY < Int(CDbl(clip.Top)) Then minY = Int(CDbl(clip.Top))
+    If maxX > -Int(-(CDbl(clip.Left) + clip.Right)) Then maxX = -Int(-(CDbl(clip.Left) + clip.Right))
+    If maxY > -Int(-(CDbl(clip.Top) + clip.Bottom)) Then maxY = -Int(-(CDbl(clip.Top) + clip.Bottom))
+#Else
     If clip.Width <= 0! Or clip.Height <= 0! Then Exit Sub
     ' Only the real destination's visible rectangle constrains allocation.
     ' For a nested group this is the enclosing group's scratch surface.
@@ -985,6 +1184,7 @@ Public Sub DrawCompositeCanvas(ByVal destination As Long, ByVal canvas As clsWid
     If minY < Int(CDbl(clip.y)) Then minY = Int(CDbl(clip.y))
     If maxX > -Int(-(CDbl(clip.x) + clip.Width)) Then maxX = -Int(-(CDbl(clip.x) + clip.Width))
     If maxY > -Int(-(CDbl(clip.y) + clip.Height)) Then maxY = -Int(-(CDbl(clip.y) + clip.Height))
+#End If
     If maxX <= minX Or maxY <= minY Then Exit Sub
     If (maxX - minX) * (maxY - minY) * 4# > MaxCompositeBytes Then _
         Err.Raise 5, "DrawCompositeCanvas", "Composite bitmap exceeds 256 MiB"
@@ -992,8 +1192,14 @@ Public Sub DrawCompositeCanvas(ByVal destination As Long, ByVal canvas As clsWid
     width = CLng(maxX - minX): height = CLng(maxY - minY)
 
     On Error GoTo Composite_Error
+' Preserve the WDL explicit null pointer; see createGdipBitmap.
+#If TWINBASIC Then
+    Call CheckCompositeStatus(GdipCreateBitmapFromScan0(width, height, 0, _
+                               PixelFormat32bppPARGB, ByVal vbNullPtr, bitmap), "Create group bitmap")
+#Else
     Call CheckCompositeStatus(GdipCreateBitmapFromScan0(width, height, 0, _
                                PixelFormat32bppPARGB, 0, bitmap), "Create group bitmap")
+#End If
     Call CheckCompositeStatus(GdipGetImageGraphicsContext(bitmap, graphics), "Get group Graphics")
     Call CheckCompositeStatus(GdipSetPageUnit(graphics, 2&), "Set group UnitPixel")
     Call CheckCompositeStatus(GdipGraphicsClear(graphics, 0&), "Clear group bitmap")
@@ -1008,8 +1214,13 @@ Public Sub DrawCompositeCanvas(ByVal destination As Long, ByVal canvas As clsWid
     matrix.m(0, 0) = 1!: matrix.m(1, 1) = 1!: matrix.m(2, 2) = 1!
     matrix.m(3, 3) = CSng(opacity): matrix.m(4, 4) = 1!
     Call CheckCompositeStatus(GdipCreateImageAttributes(imageAttr), "Create group ImageAttributes")
+#If TWINBASIC Then
+    Call CheckCompositeStatus(GdipSetImageAttributesColorMatrix(imageAttr, ColorAdjustTypeBitmap, _
+                              1, matrix, ByVal vbNullPtr, ColorMatrixFlagsDefault), "Set group alpha")
+#Else
     Call CheckCompositeStatus(GdipSetImageAttributesColorMatrix(imageAttr, ColorAdjustTypeBitmap, _
                               1, matrix, ByVal 0&, ColorMatrixFlagsDefault), "Set group alpha")
+#End If
     ' The bitmap is already transformed. Draw it 1:1 in host coordinates.
     Call CheckCompositeStatus(GdipDrawImageRectRectI(destination, bitmap, x, y, width, height, _
                               0, 0, width, height, 2&, imageAttr, 0, 0), "Draw group bitmap")
@@ -1038,10 +1249,17 @@ End Sub
 
 ' The following diagnostic uses synthetic opaque source images, no PNG
 ' resources and no window. Sampling occurs after the Graphics is deleted.
+#If TWINBASIC Then
+Private Sub CreateOpacityTestBitmap(ByVal width As Long, ByVal height As Long, _
+                                    ByVal argb As Long, ByRef bitmap As LongPtr, ByRef graphics As LongPtr)
+    Call CheckCompositeStatus(GdipCreateBitmapFromScan0(width, height, 0, _
+                               PixelFormat32bppPARGB, ByVal vbNullPtr, bitmap), "Create test bitmap")
+#Else
 Private Sub CreateOpacityTestBitmap(ByVal width As Long, ByVal height As Long, _
                                     ByVal argb As Long, ByRef bitmap As Long, ByRef graphics As Long)
     Call CheckCompositeStatus(GdipCreateBitmapFromScan0(width, height, 0, _
                                PixelFormat32bppPARGB, 0, bitmap), "Create test bitmap")
+#End If
     Call CheckCompositeStatus(GdipGetImageGraphicsContext(bitmap, graphics), "Get test Graphics")
     Call CheckCompositeStatus(GdipSetPageUnit(graphics, 2&), "Set test UnitPixel")
     Call CheckCompositeStatus(GdipGraphicsClear(graphics, argb), "Clear test bitmap")
@@ -1049,7 +1267,11 @@ Private Sub CreateOpacityTestBitmap(ByVal width As Long, ByVal height As Long, _
     graphics = 0
 End Sub
 
+#If TWINBASIC Then
+Private Sub RenderOpacityTest(ByVal root As IVisual, ByVal bitmap As LongPtr, ByRef graphics As LongPtr)
+#Else
 Private Sub RenderOpacityTest(ByVal root As IVisual, ByVal bitmap As Long, ByRef graphics As Long)
+#End If
     Call CheckCompositeStatus(GdipGetImageGraphicsContext(bitmap, graphics), "Get test Graphics")
     Call CheckCompositeStatus(GdipSetPageUnit(graphics, 2&), "Set test UnitPixel")
     Call CheckCompositeStatus(GdipGraphicsClear(graphics, 0&), "Clear test scene")
@@ -1059,9 +1281,15 @@ Private Sub RenderOpacityTest(ByVal root As IVisual, ByVal bitmap As Long, ByRef
     graphics = 0
 End Sub
 
+#If TWINBASIC Then
+Private Sub CheckOpacityTestPixel(ByVal bitmap As LongPtr, ByVal x As Long, ByVal y As Long, _
+                                  ByVal expectedAlpha As Long, ByVal testName As String, _
+                                  Optional ByVal expectBlue As Boolean = False)
+#Else
 Private Sub CheckOpacityTestPixel(ByVal bitmap As Long, ByVal x As Long, ByVal y As Long, _
                                   ByVal expectedAlpha As Long, ByVal testName As String, _
                                   Optional ByVal expectBlue As Boolean = False)
+#End If
     Dim argb As Long, alpha As Long
     Call CheckCompositeStatus(GdipBitmapGetPixel(bitmap, x, y, argb), "Read test pixel")
     alpha = (argb And &H7F000000) \ &H1000000
@@ -1077,7 +1305,11 @@ End Sub
 Public Sub TestCompositeOpacityPixels()
     Dim root As clsWidgetCanvas, group As clsWidgetCanvas
     Dim red As cImageGDIP, blue As cImageGDIP, sibling As cImageGDIP
+#If TWINBASIC Then
+    Dim redBitmap As LongPtr, blueBitmap As LongPtr, target As LongPtr, graphics As LongPtr
+#Else
     Dim redBitmap As Long, blueBitmap As Long, target As Long, graphics As Long
+#End If
     Dim minX As Double, minY As Double, maxX As Double, maxY As Double
     Dim errNumber As Long, errDescription As String, status As Long
     On Error GoTo Test_Error
