@@ -1,0 +1,39 @@
+WidgetWorks 8G5 - tutorial example
+=================================
+This separate Standard EXE project uses the actual 8G5 engine classes and
+native modules unchanged. Only fullScreenForm and VBP metadata differ.
+Three original tutorial PNGs are included. This is a new example, not a
+replacement for the original demo or its regression tests. It has not
+been compiled in VB6/twinBASIC by the documentation author.
+
+1. Extract to a new folder, retaining TutorialAssets beside the VBP/EXE.
+2. Open WidgetWorksTutorial.vbp in VB6, or import into twinBASIC.
+3. For a fresh twinBASIC import: DOWNLOAD AND ATTACH WINDEVLIB 9.5.778.0!
+   Select Win32 or Win64, and save the new twinproj. The existing MSXML6
+   and OLE references remain in the project.
+4. Run. You should see a single round dial at (100,100). Drag its face.
+5. From the IDE Immediate window, issue these commands one at a time
+   after startup; allow execution to resume between commands:
+
+   Call fullScreenForm.TutorialAddLayers
+   Call fullScreenForm.TutorialSetReading(25, True)
+   Call fullScreenForm.TutorialSetReading(100, False)
+   Call fullScreenForm.TutorialStyle(50, False, 1!)
+   Call fullScreenForm.TutorialStyle(50, True, 1!)
+   Call fullScreenForm.TutorialStyle(100, False, 0.75)
+   Call fullScreenForm.TutorialRemove
+   Call fullScreenForm.TutorialCreateFace
+   Call fullScreenForm.TutorialAddLayers
+
+   The TEST button toggles the reading directly between 25 and 75;
+   the face and other passive layers drag the entire widget.
+   Right-click a visible part of the widget and use the host menu to exit.
+   If all widgets have been removed, recreate the face from the IDE
+   before using the menu. Never use End/IDE Stop while subclassed.
+
+The new procedures are at the end of fullScreenForm. The three original
+startup loader calls were replaced/skipped; the standard host startup,
+frame timer, input bridge and normal shutdown remain. The original demo
+helpers are retained as source reference but some depend on original
+assets not provided here. Run the full regression suite in the original
+8G5 project instead. See WidgetWorks-Developers-Guide.md for details.
