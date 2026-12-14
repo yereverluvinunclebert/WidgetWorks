@@ -52,11 +52,12 @@ Each layer image is now identified via hit-testing and a click through any trans
 
 Current tasks:
 
-- TwinBasic version working using a dictionary
-- Migrate to native collections for VB6 and TwinBasic
-- Implement simplePSD parser as an option to the XML reader
-- Document user guide 
-- Remove experimental code for Cairo and window creation using APIs
+- Test TwinBasic version working using a dictionary.
+- TwinBasic 64bit migration.
+- Migrate to native collections for VB6 and TwinBasic.
+- Implement simplePSD parser as an option to the XML reader.
+- Document user guide.
+- Remove experimental code for Cairo and window creation using APIs.
 
 Future tasks
 
