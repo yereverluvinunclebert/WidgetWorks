@@ -56,6 +56,7 @@ Private mHookProc As Long
 Private Const WM_MOUSEMOVE = &H200
 Private Const WM_LBUTTONDOWN = &H201
 Private Const WM_LBUTTONUP = &H202
+Private Const WM_LBUTTONDBLCLK As Long = &H203
 
 Private Function ProcAddress(ByVal address As Long) As Long
 #End If
@@ -65,20 +66,20 @@ End Function
 ' One active native subclass at a time in this demonstration bridge.
 Public Sub AttachWidgetInput(ByVal inputHost As cWidgetInput)
 #If TWINBASIC Then
-    Dim hwnd As LongPtr, previous As LongPtr, callback As LongPtr
+    Dim hwnd As LongPtr, previous As LongPtr, Callback As LongPtr
 #Else
-    Dim hwnd As Long, previous As Long, callback As Long
+    Dim hwnd As Long, previous As Long, Callback As Long
 #End If
     If Not mInput Is Nothing Then Err.Raise 5, "AttachWidgetInput", "Native input already attached"
     If inputHost Is Nothing Then Err.Raise 5, "AttachWidgetInput", "Input controller required"
     hwnd = inputHost.WindowHandle
     If hwnd = 0 Then Err.Raise 5, "AttachWidgetInput", "Input not initialised"
     If IsWindow(hwnd) = 0 Then Err.Raise 5, "AttachWidgetInput", "Invalid window"
-    callback = ProcAddress(AddressOf SubclassProc)
+    Callback = ProcAddress(AddressOf SubclassProc)
 #If TWINBASIC Then
-    previous = SetWidgetWindowProc(hwnd, GWL_WNDPROC, callback)
+    previous = SetWidgetWindowProc(hwnd, GWL_WNDPROC, Callback)
 #Else
-    previous = SetWindowLong(hwnd, GWL_WNDPROC, callback)
+    previous = SetWindowLong(hwnd, GWL_WNDPROC, Callback)
 #End If
     If previous = 0 Then Err.Raise 5, "AttachWidgetInput", "SetWindowLong failed: " & Err.LastDllError
     mHookHwnd = hwnd
@@ -88,7 +89,7 @@ Public Sub AttachWidgetInput(ByVal inputHost As cWidgetInput)
 #Else
     mHookProc = GetWindowLong(hwnd, GWL_WNDPROC)
 #End If
-    If mHookProc = 0 Then mHookProc = callback
+    If mHookProc = 0 Then mHookProc = Callback
     Set mInput = inputHost
 #If TWINBASIC Then
     Debug.Print "Subclass HWND=" & CStr(mHookHwnd) & "; previous=" & CStr(mPreviousProc) & "; installed=" & CStr(mHookProc)

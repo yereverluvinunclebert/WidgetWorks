@@ -80,36 +80,17 @@
 ' Fixed bugs in initialise from XML re: missing fields causing errors & missing " px" in metrics.
 ' Renamed cls and bas filenames to match internal names
 ' MouseUp capture and release implemented
+' ChatGPT's master root container for the child images is now in place and compiles.
 
 ' Tasks?
 ' ======
 
-' Create a parent 'form' class comprising all the image objects WIP
-
-' Go and have a look at Olaf's widgets, see what we can glean.
-
-' Test with alternative XML file, copy the CPU XML, merge the steampunk clock/cal entries to the end, one by one and see how it goes.
+' Create a parent 'form' class comprising all the image objects done
 
 ' test the stdPicture to HBitmap conversion routine for the TB image list
 
-' test with TB - using a dictionary
-' test with TB - using a TB collection
-
 ' tooltips, use Faf's tooltip method for raising tooltips on items not automatically raising them.
 
-' TBimageList ImageExists - added
-' TBimageList bitmap WIP - do we need an option to return a GDI+ bitmap, I think so
-' TBimageList RemoveAll - should not matter when compiled by TB
-
-' sender object provided during event capture
-
-
-' Add a top layer image list for images that do not require responses to click events and allow full click-through.
-
-' Why do we need to utilise a user-created window/form?
-'    For testing if for some reason we can't get the Cairo version working.
-'    A custom form is lightweight and program size can be reduced, the extra complexity and utility of a VB6 program.
-'    Don't do it until the whole lot is tested and working and after we have moved the code not being form-based.
 
 
 ' Status for Potential solution A - Cairo:

@@ -57,9 +57,10 @@ Private mAlpha() As Byte
 'Private mRefresh As Boolean ' function
 
 ' public mouseDown events for an object of this class
-Public Event MouseDown(Button As Integer, Shift As Integer, x As Single, y As Single)
-Public Event MouseMove(Button As Integer, Shift As Integer, x As Single, y As Single)
-Public Event MouseUp(Button As Integer, Shift As Integer, x As Single, y As Single)
+Public Event MouseDown(button As Integer, shift As Integer, x As Single, y As Single)
+Public Event MouseMove(button As Integer, shift As Integer, x As Single, y As Single)
+Public Event MouseUp(button As Integer, shift As Integer, x As Single, y As Single)
+Public Event DblClick()
 
 ' False (default): a decorative image may initiate a drag of its Canvas.
 ' True: reserve the left-button gesture for the image's own MouseDown,
@@ -309,10 +310,10 @@ End Property
 ' Purpose   :
 '---------------------------------------------------------------------------------------
 '
-Public Property Get Height() As Long
+Public Property Get height() As Long
    On Error GoTo HeightGet_Error
 
-   Height = m_Base.Height
+   height = m_Base.height
 
    On Error GoTo 0
    Exit Property
@@ -328,12 +329,12 @@ End Property
 ' Purpose   :
 '---------------------------------------------------------------------------------------
 '
-Public Property Let Height(ByVal newValue As Long)
+Public Property Let height(ByVal newValue As Long)
    On Error GoTo HeightLet_Error
 
-    If m_Base.Height <> newValue Then m_Base.Height = newValue Else Exit Property
+    If m_Base.height <> newValue Then m_Base.height = newValue Else Exit Property
     
-    If m_Base.Height = True Then
+    If m_Base.height = True Then
     
     Else
     
@@ -354,10 +355,10 @@ End Property
 ' Purpose   :
 '---------------------------------------------------------------------------------------
 '
-Public Property Get Width() As Long
+Public Property Get width() As Long
    On Error GoTo WidthGet_Error
 
-   Width = m_Base.Width
+   width = m_Base.width
 
    On Error GoTo 0
    Exit Property
@@ -374,12 +375,12 @@ End Property
 ' Purpose   :
 '---------------------------------------------------------------------------------------
 '
-Public Property Let Width(ByVal newValue As Long)
+Public Property Let width(ByVal newValue As Long)
    On Error GoTo WidthLet_Error
 
-    If m_Base.Width <> newValue Then m_Base.Width = newValue Else Exit Property
+    If m_Base.width <> newValue Then m_Base.width = newValue Else Exit Property
     
-    If m_Base.Width = True Then
+    If m_Base.width = True Then
     
     Else
     
@@ -401,10 +402,10 @@ End Property
 ' Purpose   :
 '---------------------------------------------------------------------------------------
 '
-Public Property Get Opacity() As Long
+Public Property Get opacity() As Long
    On Error GoTo OpacityGet_Error
 
-   Opacity = m_Base.Opacity
+   opacity = m_Base.opacity
 
    On Error GoTo 0
    Exit Property
@@ -421,12 +422,12 @@ End Property
 ' Purpose   :
 '---------------------------------------------------------------------------------------
 '
-Public Property Let Opacity(ByVal newValue As Long)
+Public Property Let opacity(ByVal newValue As Long)
    On Error GoTo OpacityLet_Error
 
-    If m_Base.Opacity <> newValue Then m_Base.Opacity = newValue Else Exit Property
+    If m_Base.opacity <> newValue Then m_Base.opacity = newValue Else Exit Property
     
-    If m_Base.Opacity = True Then
+    If m_Base.opacity = True Then
     
     Else
     
@@ -915,7 +916,7 @@ Public Function HitTest(ByVal x As Long, ByVal y As Long) As Boolean
     If mBitmap = 0 Then Exit Function
     Call HostToLocal(x, y, lx, ly)
     If lx < 0 Or ly < 0 Then Exit Function
-    If lx >= m_Base.Width Or ly >= m_Base.Height Then Exit Function
+    If lx >= m_Base.width Or ly >= m_Base.height Then Exit Function
 
     ' alpha transparency test at the click point in the image
     
@@ -942,10 +943,10 @@ End Function
 ' Purpose   : Event raiser called directly by the subClassed form on an intercepted WM_MouseDown
 '---------------------------------------------------------------------------------------
 '
-Friend Sub RaiseMouseDown(Button As Integer, Shift As Integer, x As Single, y As Single)
+Friend Sub RaiseMouseDown(button As Integer, shift As Integer, x As Single, y As Single)
     On Error GoTo RaiseMouseDown_Error
 
-    RaiseEvent MouseDown(Button, Shift, x, y) ' cImageEventHost as bubblingEventImg
+    RaiseEvent MouseDown(button, shift, x, y) ' cImageEventHost as bubblingEventImg
 
     On Error GoTo 0
     Exit Sub
@@ -962,10 +963,10 @@ End Sub
 ' Purpose   : Event raiser called directly by the subClassed form on an intercepted WM_MouseMove
 '---------------------------------------------------------------------------------------
 '
-Friend Sub RaiseMouseMove(Button As Integer, Shift As Integer, x As Single, y As Single)
+Friend Sub RaiseMouseMove(button As Integer, shift As Integer, x As Single, y As Single)
     On Error GoTo RaiseMouseMove_Error
 
-    RaiseEvent MouseMove(Button, Shift, x, y) ' cImageEventHost as bubblingEventImg
+    RaiseEvent MouseMove(button, shift, x, y) ' cImageEventHost as bubblingEventImg
 
     On Error GoTo 0
     Exit Sub
@@ -982,10 +983,10 @@ End Sub
 ' Purpose   : Event raiser called directly by the subClassed form on an intercepted WM_MouseUp
 '---------------------------------------------------------------------------------------
 '
-Friend Sub RaiseMouseUp(Button As Integer, Shift As Integer, x As Single, y As Single)
+Friend Sub RaiseMouseUp(button As Integer, shift As Integer, x As Single, y As Single)
     On Error GoTo RaiseMouseUp_Error
 
-    RaiseEvent MouseUp(Button, Shift, x, y) ' cImageEventHost as bubblingEventImg
+    RaiseEvent MouseUp(button, shift, x, y) ' cImageEventHost as bubblingEventImg
 
     On Error GoTo 0
     Exit Sub
@@ -994,7 +995,25 @@ RaiseMouseUp_Error:
 
      MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure RaiseMouseUp of Class Module cImageGDIP"
 End Sub
+'---------------------------------------------------------------------------------------
+' Procedure : RaiseDblClick
+' Author    : beededea
+' Date      : 21/03/2026
+' Purpose   : Event raiser called directly by the subClassed form on an intercepted WM_LBUTTONDBLCLK
+'---------------------------------------------------------------------------------------
+'
+Friend Sub RaiseDblClick()
+    On Error GoTo RaiseDblClick_Error
 
+    RaiseEvent DblClick
+
+    On Error GoTo 0
+    Exit Sub
+
+RaiseDblClick_Error:
+
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure RaiseDblClick of Class Module cImageGDIP"
+End Sub
 '---------------------------------------------------------------------------------------
 ' Procedure : ScreenToLocal
 ' Author    : beededea
@@ -1140,11 +1159,11 @@ Private Function GetAlphaAt(ByVal x As Double, ByVal y As Double) As Byte
     Dim sourceX As Long, sourceY As Long
     If Not mAlphaReady Then Exit Function
     If x < 0 Or y < 0 Then Exit Function
-    If x >= m_Base.Width Or y >= m_Base.Height Then Exit Function
+    If x >= m_Base.width Or y >= m_Base.height Then Exit Function
 
     ' Map the displayed pixel to the original bitmap pixel.
-    sourceX = CLng(Fix(CDbl(x) * mAlphaWidth / m_Base.Width))
-    sourceY = CLng(Fix(CDbl(y) * mAlphaHeight / m_Base.Height))
+    sourceX = CLng(Fix(CDbl(x) * mAlphaWidth / m_Base.width))
+    sourceY = CLng(Fix(CDbl(y) * mAlphaHeight / m_Base.height))
     GetAlphaAt = mAlpha(sourceX, sourceY)
 End Function
 
@@ -1155,11 +1174,11 @@ End Function
 '---------------------------------------------------------------------------------------
 
 Private Property Get IVisual_Parent() As IVisual
-    Set IVisual_Parent = m_Base.Parent
+    Set IVisual_Parent = m_Base.parent
 End Property
 
 Private Property Set IVisual_Parent(ByVal Value As IVisual)
-    Set m_Base.Parent = Value
+    Set m_Base.parent = Value
 End Property
 
 Private Property Get IVisual_EffectiveVisible() As Boolean
@@ -1190,7 +1209,7 @@ Private Sub IVisual_Render(ByVal gpGraphics As Long)
     Dim ancestor As IVisual
     Dim inheritedOpacity As Double
     inheritedOpacity = 1#
-    Set ancestor = m_Base.Parent
+    Set ancestor = m_Base.parent
     If Not ancestor Is Nothing Then inheritedOpacity = ancestor.EffectiveOpacity
     Call IVisual_RenderWithOpacity(gpGraphics, inheritedOpacity)
 End Sub
@@ -1203,15 +1222,15 @@ Private Sub IVisual_RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedO
     Dim passOpacity As Double
     Dim visual As IVisual
     If Not m_Base.EffectiveVisible Then Exit Sub
-    passOpacity = inheritedOpacity * (CDbl(m_Base.Opacity) / 100#)
+    passOpacity = inheritedOpacity * (CDbl(m_Base.opacity) / 100#)
     If passOpacity <= 0# Then Exit Sub
     If mBitmap = 0 Then Exit Sub
-    If m_Base.Width <= 0 Or m_Base.Height <= 0 Then Exit Sub
+    If m_Base.width <= 0 Or m_Base.height <= 0 Then Exit Sub
     If mLocked Then Err.Raise vbObjectError + 2004, , "Cannot render a locked bitmap: " & mName
 
     Set visual = Me
     Call DrawVisualBitmap(gpGraphics, mBitmap, visual, _
-                          m_Base.Width, m_Base.Height, passOpacity)
+                          m_Base.width, m_Base.height, passOpacity)
 End Sub
 
 Private Function IVisual_GetRenderBounds(ByRef minX As Double, ByRef minY As Double, _
@@ -1220,9 +1239,9 @@ Private Function IVisual_GetRenderBounds(ByRef minX As Double, ByRef minY As Dou
     If Not m_Base.EffectiveVisible Then Exit Function
     If m_Base.EffectiveOpacity <= 0# Then Exit Function
     If mBitmap = 0 Then Exit Function
-    If m_Base.Width <= 0 Or m_Base.Height <= 0 Then Exit Function
+    If m_Base.width <= 0 Or m_Base.height <= 0 Then Exit Function
     Set visual = Me
-    Call GetTransformedImageBounds(visual, m_Base.Width, m_Base.Height, minX, minY, maxX, maxY)
+    Call GetTransformedImageBounds(visual, m_Base.width, m_Base.height, minX, minY, maxX, maxY)
     IVisual_GetRenderBounds = True
 End Function
 
@@ -1231,28 +1250,33 @@ Private Function IVisual_HitTest(ByVal x As Long, ByVal y As Long) As IVisual
     If HitTest(x, y) Then Set IVisual_HitTest = Me
 End Function
 
-Private Sub IVisual_MouseDown(Button As Integer, Shift As Integer, x As Long, y As Long)
+Private Sub IVisual_MouseDown(button As Integer, shift As Integer, x As Long, y As Long)
     Dim lx As Single, ly As Single
     If Not IVisual_EffectiveVisible Or Not IVisual_EffectiveEnabled Then Exit Sub
     Call ScreenToLocal(x, y, lx, ly)
-    Call RaiseMouseDown(Button, Shift, lx, ly)
+    Call RaiseMouseDown(button, shift, lx, ly)
 End Sub
 
-Private Sub IVisual_MouseMove(Button As Integer, Shift As Integer, x As Long, y As Long)
+Private Sub IVisual_MouseMove(button As Integer, shift As Integer, x As Long, y As Long)
     Dim lx As Single, ly As Single
     If Not IVisual_EffectiveVisible Or Not IVisual_EffectiveEnabled Then Exit Sub
     Call ScreenToLocal(x, y, lx, ly)
-    Call RaiseMouseMove(Button, Shift, lx, ly)
+    Call RaiseMouseMove(button, shift, lx, ly)
 End Sub
 
-Private Sub IVisual_MouseUp(Button As Integer, Shift As Integer, x As Long, y As Long)
+Private Sub IVisual_MouseUp(button As Integer, shift As Integer, x As Long, y As Long)
     Dim lx As Single, ly As Single
     ' A captured press may end after the visual becomes hidden or disabled.
     ' Allow the matching release to reach its original event handler.
     Call ScreenToLocal(x, y, lx, ly)
-    Call RaiseMouseUp(Button, Shift, lx, ly)
+    Call RaiseMouseUp(button, shift, lx, ly)
 End Sub
-
+Private Sub IVisual_DblClick()
+    Dim lx As Single, ly As Single
+    If Not IVisual_EffectiveVisible Or Not IVisual_EffectiveEnabled Then Exit Sub
+    'Call ScreenToLocal(x, y, lx, ly)
+    Call RaiseDblClick
+End Sub
 ' Stage 8C2: use the same point transformations for all visual types.
 Private Sub IVisual_LocalToHost(ByRef px As Double, ByRef py As Double)
     Call m_Base.LocalToHost(px, py)

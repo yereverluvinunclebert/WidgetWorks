@@ -35,7 +35,7 @@ Public Name As String  ' optional (for identification)
 Public Property Get HasPressAction() As Boolean
     Select Case LCase$(Name)
         Case "lockbutton", "prefsbutton", "tickbutton", "startbutton", _
-             "middlebutton", "stopbutton", "helpbutton"
+             "middlebutton", "stopbutton", "helpbutton", "tardis"
             HasPressAction = True
     End Select
 End Property
@@ -47,16 +47,16 @@ End Property
 ' Purpose   : called by cImageGDIP using friend sub raiseMouseDown raiseEvent
 '---------------------------------------------------------------------------------------
 '
-Private Sub bubblingEventImg_MouseDown(Button As Integer, Shift As Integer, x As Single, y As Single)
+Private Sub bubblingEventImg_MouseDown(button As Integer, shift As Integer, x As Single, y As Single)
 
     Dim Sender As String: Sender = vbNullString
     
     On Error GoTo bubblingEventImg_MouseDown_Error
     
-    Sender = Name ' just a string at the moment
+    Sender = Name
+    
+    ' Note: will not be actioned if hasPressed = false
         
-    'Call mouseDownEvent("tardis", Button, Shift, x, y)
-
     Select Case LCase$(Sender)
         Case "lockbutton"
             Call lockbutton_mouseDown(Sender)
@@ -93,7 +93,59 @@ bubblingEventImg_MouseDown_Error:
     End With
 End Sub
 
+'---------------------------------------------------------------------------------------
+' Procedure : bubblingEventImg_DblClick
+' Author    : beededea
+' Date      : 27/03/2026
+' Purpose   : called by cImageGDIP using friend sub raiseDblClick raiseEvent
+'---------------------------------------------------------------------------------------
+'
+Private Sub bubblingEventImg_DblClick()
 
+    Dim Sender As String
+    
+    On Error GoTo bubblingEventImg_DblClick_Error
+    
+    Sender = Name
+
+    Select Case LCase$(Sender)
+'        Case "lockbutton"
+'            Call lockbutton_DblClick(Sender)
+'        Case "prefsbutton"
+'            Call prefsbutton_DblClick(Sender)
+'        Case "tickbutton"
+'            Call tickbutton_DblClick(Sender)
+'        Case "startbutton"
+'            Call startbutton_DblClick(Sender)
+'        Case "middlebutton"
+'            Call middlebutton_DblClick(Sender)
+'        Case "stopbutton"
+'            Call stopbutton_DblClick(Sender)
+'        Case "helpbutton"
+'            Call helpbutton_DblClick(Sender)
+        Case "tardis"
+            MsgBox "dblclick"
+            'Call tardis_DblClick
+        'Case "player"
+            ' The original handler has no active action. Keep this image
+            ' passive for dragging; retain the experimental routine below.
+
+        Case Else
+            'Call otherItem_DblClick(Sender)
+    End Select
+
+    On Error GoTo 0
+    Exit Sub
+
+bubblingEventImg_DblClick_Error:
+
+    With Err
+         If .Number <> 0 Then
+            MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure bubblingEventImg_DblClick of Class Module cImageEventHost"
+            Resume Next
+          End If
+    End With
+End Sub
 
 '---------------------------------------------------------------------------------------
 ' Procedure : bubblingEventImg_MouseMove
@@ -102,15 +154,13 @@ End Sub
 ' Purpose   : called by cImageGDIP using friend sub raiseMouseMove raiseEvent
 '---------------------------------------------------------------------------------------
 '
-Private Sub bubblingEventImg_MouseMove(Button As Integer, Shift As Integer, x As Single, y As Single)
+Private Sub bubblingEventImg_MouseMove(button As Integer, shift As Integer, x As Single, y As Single)
     Dim Sender As String: Sender = vbNullString
     
     On Error GoTo bubblingEventImg_MouseMove_Error
     
-    Sender = Name ' just a string at the moment
+    Sender = Name
     
-    'MsgBox ("MouseMove For " & Name & " Layer No. " & Index & ". Co-ord.s X=" & x & " Y=" & y)
-
     Select Case LCase$(Sender)
         Case "lockbutton"
             'Call lockbutton_mouseMove(Sender)
@@ -150,12 +200,12 @@ End Sub
 ' Purpose   : called by cImageGDIP using friend sub raiseMouseUp raiseEvent
 '---------------------------------------------------------------------------------------
 '
-Private Sub bubblingEventImg_MouseUp(Button As Integer, Shift As Integer, x As Single, y As Single)
+Private Sub bubblingEventImg_MouseUp(button As Integer, shift As Integer, x As Single, y As Single)
     Dim Sender As String: Sender = vbNullString
     
     On Error GoTo bubblingEventImg_MouseUp_Error
     
-    Sender = Name ' just a string at the moment
+    Sender = Name
     
     'MsgBox ("MouseUp For " & Name & " Layer No. " & Index & ". Co-ord.s X=" & x & " Y=" & y)
 

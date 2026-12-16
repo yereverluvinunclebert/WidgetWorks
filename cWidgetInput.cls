@@ -16,6 +16,7 @@ Option Explicit
 #If TWINBASIC = 0 Then
 Private Const WM_MOUSEMOVE = &H200
 Private Const WM_LBUTTONDOWN = &H201
+Private Const WM_LBUTTONDBLCLK As Long = &H203
 Private Const WM_LBUTTONUP = &H202
 Private Const WM_CANCELMODE = &H1F
 Private Const WM_CAPTURECHANGED = &H215
@@ -57,7 +58,7 @@ Public Sub Initialise(ByVal hwnd As Long, ByVal engine As cWidgetEngine, _
 #End If
     If mHwnd <> 0 Then Err.Raise 5, "cWidgetInput.Initialise", "Input already initialised"
     If hwnd = 0 Or engine Is Nothing Or scheduler Is Nothing Then Err.Raise 5, "cWidgetInput.Initialise", "Window, engine and scheduler required"
-    If engine.Root Is Nothing Or Not scheduler.Ready Then Err.Raise 5, "cWidgetInput.Initialise", "Engine or scheduler not ready"
+    If engine.root Is Nothing Or Not scheduler.Ready Then Err.Raise 5, "cWidgetInput.Initialise", "Engine or scheduler not ready"
     Set mEngine = engine
     Set mScheduler = scheduler
     mHwnd = hwnd
@@ -92,17 +93,17 @@ Private Function FindDragCanvas(ByVal visual As IVisual) As clsWidgetCanvas
     Set img = visual
     If img.HasPressAction Then Exit Function
 
-    Set ancestor = visual.Parent
+    Set ancestor = visual.parent
     Do While Not ancestor Is Nothing
         If TypeOf ancestor Is clsWidgetCanvas Then
             Set canvas = ancestor
-            If canvas Is mEngine.Root Then Exit Function
+            If canvas Is mEngine.root Then Exit Function
             If canvas.Draggable Then
                 If canvas.Locked = 0 Then Set FindDragCanvas = canvas
                 Exit Function
             End If
         End If
-        Set ancestor = ancestor.Parent
+        Set ancestor = ancestor.parent
     Loop
 End Function
 
@@ -114,7 +115,7 @@ Private Sub DragParentPoint(ByVal canvas As clsWidgetCanvas, _
     Dim parent As IVisual
     px = CDbl(x)
     py = CDbl(y)
-    Set parent = canvas.Parent
+    Set parent = canvas.parent
     If Not parent Is Nothing Then Call parent.HostToLocal(px, py)
 End Sub
 
@@ -172,7 +173,7 @@ Private Function IsWithinVisual(ByVal candidate As IVisual, _
             IsWithinVisual = True
             Exit Function
         End If
-        Set candidate = candidate.Parent
+        Set candidate = candidate.parent
     Loop
 End Function
 
@@ -199,8 +200,8 @@ Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As Long, ByVal lParam 
     If mHwnd = 0 Or mEngine Is Nothing Then Exit Sub
     On Error GoTo Input_Error
     Select Case Msg
-        Case WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP
-            Set rootCanvas = mEngine.Root
+        Case WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK
+            Set rootCanvas = mEngine.root
             ' LPARAM contains two signed 16-bit client coordinates.
 #If TWINBASIC Then
             x = CLng(lParam And &HFFFF&)
@@ -250,7 +251,16 @@ Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As Long, ByVal lParam 
                         button = 1
                         Call visual.MouseDown(button, shift, x, y)
                     End If
-
+                Case WM_LBUTTONDBLCLK
+                    If Not mDragCanvas Is Nothing Or Not mActiveVisual Is Nothing Then Call CancelVisualCapture
+                    If Not rootCanvas Is Nothing Then Set visual = rootCanvas.HitTest(x, y)
+                    If Not visual Is Nothing Then
+                        Set mActiveVisual = visual
+                        Call SetCapture(mHwnd)
+                        If GetCapture() <> mHwnd Then Set mActiveVisual = Nothing
+                        button = 1
+                        Call visual.DblClick
+                    End If
                 Case WM_MOUSEMOVE
                     If Not mDragCanvas Is Nothing Then
                         If (button And 1) <> 0 And GetCapture() = mHwnd Then

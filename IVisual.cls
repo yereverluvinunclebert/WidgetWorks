@@ -21,9 +21,9 @@ Attribute VB_Exposed = False
 
 Option Explicit
 
-Public Property Get Parent() As IVisual
+Public Property Get parent() As IVisual
 End Property
-Public Property Set Parent(ByVal Value As IVisual)
+Public Property Set parent(ByVal Value As IVisual)
 End Property
 Public Property Get EffectiveVisible() As Boolean
 End Property
@@ -62,9 +62,11 @@ Public Function GetRenderBounds(ByRef minX As Double, ByRef minY As Double, _
 End Function
 Public Function HitTest(ByVal x As Long, ByVal y As Long) As IVisual
 End Function
-Public Sub MouseDown(Button As Integer, Shift As Integer, x As Long, y As Long)
+Public Sub MouseDown(button As Integer, shift As Integer, x As Long, y As Long)
 End Sub
-Public Sub MouseMove(Button As Integer, Shift As Integer, x As Long, y As Long)
+Public Sub MouseMove(button As Integer, shift As Integer, x As Long, y As Long)
 End Sub
-Public Sub MouseUp(Button As Integer, Shift As Integer, x As Long, y As Long)
+Public Sub MouseUp(button As Integer, shift As Integer, x As Long, y As Long)
+End Sub
+Public Sub DblClick()
 End Sub

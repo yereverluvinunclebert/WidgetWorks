@@ -31,9 +31,10 @@ Private m_Draggable As Boolean
 Private m_CompositeOpacity As Boolean
 Private m_Children As Collection
 Public Event RefreshRequested()
-Public Event MouseDown(Button As Integer, Shift As Integer, x As Single, y As Single)
-Public Event MouseMove(Button As Integer, Shift As Integer, x As Single, y As Single)
-Public Event MouseUp(Button As Integer, Shift As Integer, x As Single, y As Single)
+Public Event MouseDown(button As Integer, shift As Integer, x As Single, y As Single)
+Public Event MouseMove(button As Integer, shift As Integer, x As Single, y As Single)
+Public Event MouseUp(button As Integer, shift As Integer, x As Single, y As Single)
+Public Event DblClick()
 
 Private Sub Class_Initialize()
     Set m_Base = New clsVisualBase
@@ -56,20 +57,20 @@ Public Property Let y(ByVal Value As Long)
     m_Base.y = Value
 End Property
 
-Public Property Get Width() As Long
-    Width = m_Base.Width
+Public Property Get width() As Long
+    width = m_Base.width
 End Property
 
-Public Property Let Width(ByVal Value As Long)
-    m_Base.Width = Value
+Public Property Let width(ByVal Value As Long)
+    m_Base.width = Value
 End Property
 
-Public Property Get Height() As Long
-    Height = m_Base.Height
+Public Property Get height() As Long
+    height = m_Base.height
 End Property
 
-Public Property Let Height(ByVal Value As Long)
-    m_Base.Height = Value
+Public Property Let height(ByVal Value As Long)
+    m_Base.height = Value
 End Property
 
 Public Property Get Visible() As Boolean
@@ -96,12 +97,12 @@ Public Property Let CompositeOpacity(ByVal Value As Boolean)
     m_CompositeOpacity = Value
 End Property
 
-Public Property Get Opacity() As Long
-    Opacity = m_Base.Opacity
+Public Property Get opacity() As Long
+    opacity = m_Base.opacity
 End Property
 
-Public Property Let Opacity(ByVal Value As Long)
-    m_Base.Opacity = Value
+Public Property Let opacity(ByVal Value As Long)
+    m_Base.opacity = Value
 End Property
 
 Public Property Get Left() As Long
@@ -184,10 +185,10 @@ Public Property Let RotationPointY(ByVal Value As Long)
     m_Base.RotationPointY = Value
 End Property
 
-Public Property Get Parent() As IVisual
-    Set Parent = m_Base.Parent
+Public Property Get parent() As IVisual
+    Set parent = m_Base.parent
 End Property
-Public Property Set Parent(ByVal Value As IVisual)
+Public Property Set parent(ByVal Value As IVisual)
     Dim ancestor As IVisual
     Dim selfVisual As IVisual
     Set selfVisual = Me
@@ -195,15 +196,15 @@ Public Property Set Parent(ByVal Value As IVisual)
     ' Reject self-parenting and ancestor cycles.
     Do While Not ancestor Is Nothing
         If ancestor Is selfVisual Then Err.Raise 5, , "Canvas parent cycle"
-        Set ancestor = ancestor.Parent
+        Set ancestor = ancestor.parent
     Loop
-    Set m_Base.Parent = Value
+    Set m_Base.parent = Value
 End Property
 Private Property Get IVisual_Parent() As IVisual
-    Set IVisual_Parent = Parent
+    Set IVisual_Parent = parent
 End Property
 Private Property Set IVisual_Parent(ByVal Value As IVisual)
-    Set Parent = Value
+    Set parent = Value
 End Property
 Public Property Get EffectiveVisible() As Boolean
     EffectiveVisible = m_Base.EffectiveVisible
@@ -239,27 +240,27 @@ End Function
 Public Sub AddChild(ByVal child As IVisual)
     Dim errNumber As Long, errDescription As String
     If child Is Nothing Then Err.Raise 5
-    If Not child.Parent Is Nothing Then Err.Raise 5, , "Child already has a parent"
+    If Not child.parent Is Nothing Then Err.Raise 5, , "Child already has a parent"
 
     ' If the parent assignment fails (e.g. a cycle), roll back the insertion.
     m_Children.Add child
     On Error GoTo AddChild_Error
-    Set child.Parent = Me
+    Set child.parent = Me
     Exit Sub
 
 AddChild_Error:
     errNumber = Err.Number
     errDescription = Err.Description
-    m_Children.Remove m_Children.Count
+    m_Children.Remove m_Children.count
     Err.Raise errNumber, "clsWidgetCanvas.AddChild", errDescription
 End Sub
 Public Sub RemoveChild(ByVal child As IVisual)
     Dim i As Long
     Dim item As IVisual
-    For i = m_Children.Count To 1 Step -1
+    For i = m_Children.count To 1 Step -1
         Set item = m_Children(i)
         If item Is child Then
-            Set item.Parent = Nothing
+            Set item.parent = Nothing
             m_Children.Remove i
             Exit Sub
         End If
@@ -269,8 +270,8 @@ Public Sub RemoveAllChildren()
     Dim child As IVisual
     Dim childCanvas As clsWidgetCanvas
     ' Explicitly dismantle nested containers before detaching them.
-    Do While m_Children.Count > 0
-        Set child = m_Children(m_Children.Count)
+    Do While m_Children.count > 0
+        Set child = m_Children(m_Children.count)
         If TypeOf child Is clsWidgetCanvas Then
             Set childCanvas = child
             childCanvas.RemoveAllChildren
@@ -280,13 +281,13 @@ Public Sub RemoveAllChildren()
     Loop
 End Sub
 Public Property Get ChildCount() As Long
-    ChildCount = m_Children.Count
+    ChildCount = m_Children.count
 End Property
 Public Function GetChild(ByVal index As Long) As IVisual
     Set GetChild = m_Children(index)
 End Function
 Public Function Refresh() As String
-    If Parent Is Nothing Then
+    If parent Is Nothing Then
         Call NotifyRefresh
     Else
         Call m_Base.RequestRefresh
@@ -306,7 +307,7 @@ Public Sub Render(ByVal gpGraphics As Long)
     Dim inheritedOpacity As Double
     Dim ancestor As IVisual
     inheritedOpacity = 1#
-    Set ancestor = Parent
+    Set ancestor = parent
     If Not ancestor Is Nothing Then inheritedOpacity = ancestor.EffectiveOpacity
     Call RenderWithOpacity(gpGraphics, inheritedOpacity)
 End Sub
@@ -318,7 +319,7 @@ Private Sub RenderWithOpacity(ByVal gpGraphics As Long, ByVal inheritedOpacity A
 #End If
     Dim passOpacity As Double
     If Not EffectiveVisible Then Exit Sub
-    passOpacity = inheritedOpacity * (CDbl(Opacity) / 100#)
+    passOpacity = inheritedOpacity * (CDbl(opacity) / 100#)
     If passOpacity <= 0# Then Exit Sub
 
     If m_CompositeOpacity And passOpacity < 1# Then
@@ -392,7 +393,7 @@ Public Function HitTest(ByVal x As Long, ByVal y As Long) As IVisual
     If EffectiveOpacity = 0 Then Exit Function
     Dim i As Long
     Dim child As IVisual, hit As IVisual
-    For i = m_Children.Count To 1 Step -1
+    For i = m_Children.count To 1 Step -1
         Set child = m_Children(i)
         Set hit = child.HitTest(x, y)
         If Not hit Is Nothing Then
@@ -404,29 +405,37 @@ End Function
 Private Function IVisual_HitTest(ByVal x As Long, ByVal y As Long) As IVisual
     Set IVisual_HitTest = HitTest(x, y)
 End Function
-Private Sub IVisual_MouseDown(Button As Integer, Shift As Integer, x As Long, y As Long)
+Private Sub IVisual_MouseDown(button As Integer, shift As Integer, x As Long, y As Long)
     Dim px As Double, py As Double
     If Not EffectiveVisible Or Not EffectiveEnabled Then Exit Sub
     px = x
     py = y
     Call m_Base.HostToLocal(px, py)
-    RaiseEvent MouseDown(Button, Shift, CSng(px), CSng(py))
+    RaiseEvent MouseDown(button, shift, CSng(px), CSng(py))
 End Sub
-Private Sub IVisual_MouseMove(Button As Integer, Shift As Integer, x As Long, y As Long)
+Private Sub IVisual_MouseMove(button As Integer, shift As Integer, x As Long, y As Long)
     Dim px As Double, py As Double
     If Not EffectiveVisible Or Not EffectiveEnabled Then Exit Sub
     px = x
     py = y
     Call m_Base.HostToLocal(px, py)
-    RaiseEvent MouseMove(Button, Shift, CSng(px), CSng(py))
+    RaiseEvent MouseMove(button, shift, CSng(px), CSng(py))
 End Sub
-Private Sub IVisual_MouseUp(Button As Integer, Shift As Integer, x As Long, y As Long)
+Private Sub IVisual_MouseUp(button As Integer, shift As Integer, x As Long, y As Long)
     Dim px As Double, py As Double
     If Not EffectiveVisible Or Not EffectiveEnabled Then Exit Sub
     px = x
     py = y
     Call m_Base.HostToLocal(px, py)
-    RaiseEvent MouseUp(Button, Shift, CSng(px), CSng(py))
+    RaiseEvent MouseUp(button, shift, CSng(px), CSng(py))
+End Sub
+Private Sub IVisual_DblClick()
+    Dim px As Double, py As Double
+    If Not EffectiveVisible Or Not EffectiveEnabled Then Exit Sub
+    px = x
+    py = y
+    Call m_Base.HostToLocal(px, py)
+    RaiseEvent DblClick
 End Sub
 
 ' Stage 8C2: use the same point transformations for all visual types.
