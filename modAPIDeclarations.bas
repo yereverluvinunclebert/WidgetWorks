@@ -14,6 +14,7 @@ Option Explicit
 Public Const HORZRES = 8
 Public Const VERTRES = 10
 Public Declare Function GetWindowLong Lib "user32.dll" Alias "GetWindowLongA" (ByVal hwnd As Long, ByVal nIndex As Long) As Long
+Public Declare Function ShowWindow Lib "user32" (ByVal hwnd As Long, ByVal nCmdShow As Long) As Long
 Public Declare Function SetLayeredWindowAttributes Lib "user32" ( _
                 ByVal hwnd As Long, _
                 ByVal crKey As Long, _
@@ -24,6 +25,9 @@ Public Const ULW_ALPHA = &H2
 Public Const WS_EX_LAYERED = &H80000
 Public Const WS_EX_TRANSPARENT As Integer = &H20
 Public Const GWL_EXSTYLE As Long = -20
+Public Const WS_EX_APPWINDOW As Long = &H40000
+Public Const SW_HIDE As Long = 0
+Public Const SW_SHOW As Long = 5
 Public Const LWA_COLORKEY = &H1
 Public Const DIB_RGB_COLORS As Long = 0
 Public Const HWND_TOP As Long = 0
@@ -45,12 +49,12 @@ Public Declare Function ReleaseCapture Lib "user32" () As Long
 Public Declare Function SendMessage Lib "user32" Alias "SendMessageA" (ByVal hwnd As Long, ByVal wMsg As Long, ByVal wParam As Long, lParam As Any) As Long
 Public Const WM_NCLBUTTONDOWN = &HA1
 Public Const HTCAPTION = 2
-Public Declare Function GetDeviceCaps Lib "gdi32" (ByVal hdc As Long, ByVal nIndex As Long) As Long
-Public Declare Function CreateCompatibleDC Lib "gdi32" (ByVal hdc As Long) As Long
-Public Declare Function CreateCompatibleBitmap Lib "gdi32" (ByVal hdc As Long, ByVal nWidth As Long, ByVal nHeight As Long) As Long
-Public Declare Function SetDIBits Lib "gdi32" (ByVal hdc As Long, ByVal hBitmap As Long, ByVal uStartScan As Long, ByVal cScanLines As Long, lpvBits As Any, lpbi As BITMAPINFO, ByVal fuColorUse As Long) As Long
+Public Declare Function GetDeviceCaps Lib "gdi32" (ByVal hDC As Long, ByVal nIndex As Long) As Long
+Public Declare Function CreateCompatibleDC Lib "gdi32" (ByVal hDC As Long) As Long
+Public Declare Function CreateCompatibleBitmap Lib "gdi32" (ByVal hDC As Long, ByVal nWidth As Long, ByVal nHeight As Long) As Long
+Public Declare Function SetDIBits Lib "gdi32" (ByVal hDC As Long, ByVal hBitmap As Long, ByVal uStartScan As Long, ByVal cScanLines As Long, lpvBits As Any, lpbi As BITMAPINFO, ByVal fuColorUse As Long) As Long
 Public Declare Function GetDC Lib "user32" (ByVal hwnd As Long) As Long
-Public Declare Function CreateDIBSection Lib "gdi32.dll" (ByVal hdc As Long, pBitmapInfo As BITMAPINFO, ByVal un As Long, ByRef lplpVoid As Any, ByVal Handle As Long, ByVal dw As Long) As Long
+Public Declare Function CreateDIBSection Lib "gdi32.dll" (ByVal hDC As Long, pBitmapInfo As BITMAPINFO, ByVal un As Long, ByRef lplpVoid As Any, ByVal Handle As Long, ByVal dw As Long) As Long
 Public Type BITMAPINFOHEADER
     biSize As Long
     biWidth As Long
@@ -77,27 +81,27 @@ End Type
 Public Const BI_RGB = 0&
 Public Const AC_SRC_OVER = 0
 Public Const AC_SRC_ALPHA = 1
-Public Declare Function SelectObject Lib "gdi32" (ByVal hdc As Long, ByVal hObject As Long) As Long
+Public Declare Function SelectObject Lib "gdi32" (ByVal hDC As Long, ByVal hObject As Long) As Long
 Public Declare Function DeleteObject Lib "gdi32" (ByVal hObject As Long) As Long
-Public Declare Function DeleteDC Lib "gdi32" (ByVal hdc As Long) As Long
-Public Declare Function ReleaseDC Lib "user32" (ByVal hwnd As Long, ByVal hdc As Long) As Long
+Public Declare Function DeleteDC Lib "gdi32" (ByVal hDC As Long) As Long
+Public Declare Function ReleaseDC Lib "user32" (ByVal hwnd As Long, ByVal hDC As Long) As Long
 Public Declare Function GdipGraphicsClear Lib "gdiplus" (ByVal gpGraphics As Long, ByVal argb As Long) As Long
 Public Declare Function GdipFlush Lib "gdiplus" (ByVal gpGraphics As Long, ByVal intention As Long) As Long
-Public Declare Function GdipCreateFromHDC Lib "GdiPlus.dll" (ByVal hdc As Long, GpGraphics As Long) As Long
+Public Declare Function GdipCreateFromHDC Lib "GdiPlus.dll" (ByVal hDC As Long, gpGraphics As Long) As Long
 Public Declare Function GdipDrawImageRectI Lib "gdiplus" _
-    (ByVal Graphics As Long, _
+    (ByVal graphics As Long, _
      ByVal image As Long, _
      ByVal x As Long, _
      ByVal y As Long, _
-     ByVal Width As Long, _
-     ByVal Height As Long) As Long
-Public Declare Function GdipDeleteGraphics Lib "GdiPlus.dll" (ByVal Graphics As Long) As Long
-Public Declare Function GdipReleaseDC Lib "GdiPlus.dll" (ByVal Graphics As Long, ByVal hdc As Long) As Long
+     ByVal width As Long, _
+     ByVal height As Long) As Long
+Public Declare Function GdipDeleteGraphics Lib "GdiPlus.dll" (ByVal graphics As Long) As Long
+Public Declare Function GdipReleaseDC Lib "GdiPlus.dll" (ByVal graphics As Long, ByVal hDC As Long) As Long
 Public Declare Function GdiplusShutdown Lib "gdiplus" (ByVal Token As Long) As Long
 Public Declare Function SetWindowPos Lib "user32.dll" (ByVal hwnd As Long, ByVal hWndInsertAfter As Long, ByVal x As Long, ByVal y As Long, ByVal CX As Long, ByVal CY As Long, ByVal wFlags As Long) As Long
 Public Type BitmapData
-    Width As Long
-    Height As Long
+    width As Long
+    height As Long
     Stride As Long
     PixelFormat As Long
     Scan0 As Long

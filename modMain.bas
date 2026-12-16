@@ -80,8 +80,8 @@ Public Sub setInvisibleFormDimensions()
     '
     On Error GoTo setInvisibleFormDimensions_Error
 
-    fullScreenForm.Height = screenHeightTwips
-    fullScreenForm.Width = screenWidthTwips
+    fullScreenForm.height = screenHeightTwips
+    fullScreenForm.width = screenWidthTwips
 
     On Error GoTo 0
     Exit Sub
@@ -233,9 +233,9 @@ End Function
 '
 Public Function fTwipsPerPixelX() As Single
 #If TWINBASIC Then
-    Dim hdc As LongPtr: hdc = 0
+    Dim hDC As LongPtr: hDC = 0
 #Else
-    Dim hdc As Long: hdc = 0
+    Dim hDC As Long: hDC = 0
 #End If
     Dim lPixelsPerInch As Long: lPixelsPerInch = 0
     
@@ -246,10 +246,10 @@ Public Function fTwipsPerPixelX() As Single
     On Error GoTo fTwipsPerPixelX_Error
     
     ' 23/01/2021 .01 monitorModule.bas DAEB added if then else if you can't get device context
-    hdc = GetDC(0)
-    If hdc <> 0 Then
-        lPixelsPerInch = GetDeviceCaps(hdc, LOGPIXELSX)
-        ReleaseDC 0, hdc
+    hDC = GetDC(0)
+    If hDC <> 0 Then
+        lPixelsPerInch = GetDeviceCaps(hDC, LOGPIXELSX)
+        ReleaseDC 0, hDC
         fTwipsPerPixelX = TWIPS_PER_POINT * (POINTS_PER_INCH / lPixelsPerInch) ' Cancel units to see it.
     Else
         fTwipsPerPixelX = Screen.TwipsPerPixelX
@@ -272,9 +272,9 @@ End Function
 '
 Public Function fTwipsPerPixelY() As Single
 #If TWINBASIC Then
-    Dim hdc As LongPtr: hdc = 0
+    Dim hDC As LongPtr: hDC = 0
 #Else
-    Dim hdc As Long: hdc = 0
+    Dim hDC As Long: hDC = 0
 #End If
     Dim lPixelsPerInch As Long: lPixelsPerInch = 0
     
@@ -285,10 +285,10 @@ Public Function fTwipsPerPixelY() As Single
     On Error GoTo fTwipsPerPixelY_Error
    
     ' 23/01/2021 .01 monitorModule.bas DAEB added if then else if you can't get device context
-    hdc = GetDC(0)
-    If hdc <> 0 Then
-        lPixelsPerInch = GetDeviceCaps(hdc, LOGPIXELSY)
-        ReleaseDC 0, hdc
+    hDC = GetDC(0)
+    If hDC <> 0 Then
+        lPixelsPerInch = GetDeviceCaps(hDC, LOGPIXELSY)
+        ReleaseDC 0, hDC
         fTwipsPerPixelY = TWIPS_PER_POINT * (POINTS_PER_INCH / lPixelsPerInch) ' Cancel units to see it.
     Else
         fTwipsPerPixelY = Screen.TwipsPerPixelY
@@ -485,8 +485,8 @@ Public Sub CheckWdlNativeLayout()
     Dim hdr As BITMAPINFOHEADER
     Dim info As BITMAPINFO
     Dim blend As BLENDFUNCTION
-    Dim pt As POINT
-    Dim extent As SIZE
+    Dim pt As Point
+    Dim extent As Size
     Dim gpPt As POINTF
     Dim gpBounds As RECTF
     Dim gpIntBounds As RECT
@@ -545,3 +545,23 @@ Public Sub CheckDictionaryPointerRoundTrip()
     Debug.Print "Dictionary pointer round trip passed: "; CStr(retrieved)
 End Sub
 #End If
+
+Public Sub SetTaskbarVisibility(ByVal frm As Form, ByVal bShow As Boolean)
+    Dim lStyle As Long
+    
+    ' Hide the window briefly so Windows refreshes the taskbar state
+    ShowWindow frm.hwnd, SW_HIDE
+    
+    lStyle = GetWindowLong(frm.hwnd, GWL_EXSTYLE)
+    
+    If bShow Then
+        lStyle = lStyle Or WS_EX_APPWINDOW
+    Else
+        lStyle = lStyle And Not WS_EX_APPWINDOW
+    End If
+    
+    SetWindowLong frm.hwnd, GWL_EXSTYLE, lStyle
+    
+    ' Restore the window
+    ShowWindow frm.hwnd, SW_SHOW
+End Sub
