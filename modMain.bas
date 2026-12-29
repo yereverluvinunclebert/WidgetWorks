@@ -83,8 +83,8 @@ Public Sub setInvisibleFormDimensions()
     '
     On Error GoTo setInvisibleFormDimensions_Error
 
-    fullScreenForm.height = screenHeightTwips
-    fullScreenForm.width = screenWidthTwips
+    fullScreenForm.Height = screenHeightTwips
+    fullScreenForm.Width = screenWidthTwips
 
     On Error GoTo 0
     Exit Sub
@@ -163,19 +163,19 @@ Public Sub setWindowCharacteristics(ByVal rDzOrderMode As String, ByVal thisOpac
     
     'set the transparency of the underlying form with click through
 #If TWINBASIC Then
-    windowLngReturn = GetWindowLongA(fullScreenForm.hwnd, GWL_EXSTYLE)
-    SetWindowLongA fullScreenForm.hwnd, GWL_EXSTYLE, windowLngReturn Or WS_EX_LAYERED
+    windowLngReturn = GetWindowLongA(fullScreenForm.hWnd, GWL_EXSTYLE)
+    SetWindowLongA fullScreenForm.hWnd, GWL_EXSTYLE, windowLngReturn Or WS_EX_LAYERED
 #Else
     windowLngReturn = GetWindowLong(fullScreenForm.hwnd, GWL_EXSTYLE)
     SetWindowLong fullScreenForm.hwnd, GWL_EXSTYLE, windowLngReturn Or WS_EX_LAYERED
 #End If
     
     If rDzOrderMode = "0" Then
-        SetWindowPos fullScreenForm.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE
+        SetWindowPos fullScreenForm.hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE
     ElseIf rDzOrderMode = "1" Then
-        SetWindowPos fullScreenForm.hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOSIZE
+        SetWindowPos fullScreenForm.hWnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOSIZE
     ElseIf rDzOrderMode = "2" Then
-        SetWindowPos fullScreenForm.hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOSIZE
+        SetWindowPos fullScreenForm.hWnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOSIZE
     End If
     
     ' Preserve whole-window opacity for the application host.
@@ -489,8 +489,8 @@ Public Sub CheckWdlNativeLayout()
     Dim hdr As BITMAPINFOHEADER
     Dim info As BITMAPINFO
     Dim blend As BLENDFUNCTION
-    Dim pt As Point
-    Dim extent As Size
+    Dim pt As POINT
+    Dim extent As SIZE
     Dim gpPt As POINTF
     Dim gpBounds As RECTF
     Dim gpIntBounds As RECT
@@ -509,7 +509,7 @@ Public Sub CheckWdlNativeLayout()
     Call CheckWdlSize("BitmapData", LenB(data), 24)
     Call CheckWdlSize("BitmapData.Reserved offset", VarPtr(data.Reserved) - VarPtr(data), 20)
 #End If
-    Call CheckWdlSize("BitmapData.Scan0 offset", VarPtr(data.Scan0) - VarPtr(data), 16)
+    Call CheckWdlSize("BitmapData.Scan0 offset", VarPtr(data.scan0) - VarPtr(data), 16)
     Call CheckWdlSize("BITMAPINFOHEADER", LenB(hdr), 40)
     Call CheckWdlSize("BITMAPINFO", LenB(info), 44)
     Call CheckWdlSize("BLENDFUNCTION", LenB(blend), 4)
@@ -546,7 +546,7 @@ Public Sub CheckDictionaryPointerRoundTrip()
     store.RemoveAll
     Set lateBound = Nothing
     Set store = Nothing
-    Debug.Print "Dictionary pointer round trip passed: "; CStr(retrieved)
+    Debug.Print "Dictionary pointer round trip passed: " ; CStr(retrieved)
 End Sub
 #End If
 
@@ -558,25 +558,44 @@ End Sub
 '---------------------------------------------------------------------------------------
 '
 Public Sub SetTaskbarVisibility(ByVal frm As Form, ByVal bShow As Boolean)
-    Dim lStyle As Long
+    'Dim lStyle As Long
     
     ' Hide the window briefly so Windows refreshes the taskbar state
     On Error GoTo SetTaskbarVisibility_Error
 
-    ShowWindow frm.hwnd, SW_HIDE
+    ShowWindow frm.hWnd, SW_HIDE
     
-    lStyle = GetWindowLong(frm.hwnd, GWL_EXSTYLE)
+    #If TWINBASIC Then
+        windowLngReturn = GetWindowLongA(fullScreenForm.hWnd, GWL_EXSTYLE)
+        SetWindowLongA fullScreenForm.hWnd, GWL_EXSTYLE, windowLngReturn Or WS_EX_LAYERED
+    #Else
+        windowLngReturn = GetWindowLong(fullScreenForm.hwnd, GWL_EXSTYLE)
+        SetWindowLong fullScreenForm.hwnd, GWL_EXSTYLE, windowLngReturn Or WS_EX_LAYERED
+    #End If
     
-    If bShow Then
-        lStyle = lStyle Or WS_EX_APPWINDOW
-    Else
-        lStyle = lStyle And Not WS_EX_APPWINDOW
-    End If
     
-    SetWindowLong frm.hwnd, GWL_EXSTYLE, lStyle
+    ' lStyle = GetWindowLong(frm.hWnd, GWL_EXSTYLE)
+    
+    #If TWINBASIC Then
+        If bShow Then
+            windowLngReturn = windowLngReturn Or WS_EX_APPWINDOW
+        Else
+            windowLngReturn = windowLngReturn And Not WS_EX_APPWINDOW
+        End If
+        
+        SetWindowLongA frm.hWnd, GWL_EXSTYLE, windowLngReturn
+    #Else
+        If bShow Then
+            windowLngReturn = windowLngReturn Or WS_EX_APPWINDOW
+        Else
+            windowLngReturn = windowLngReturn And Not WS_EX_APPWINDOW
+        End If
+            
+        SetWindowLong frm.hWnd, GWL_EXSTYLE, windowLngReturn       
+    #End If
     
     ' Restore the window
-    ShowWindow frm.hwnd, SW_SHOW
+    ShowWindow frm.hWnd, SW_SHOW
 
     On Error GoTo 0
     Exit Sub

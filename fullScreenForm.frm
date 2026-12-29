@@ -256,7 +256,12 @@ Public Sub vbFormSetup()
     Set mInput = New cWidgetInput
     Call mInput.Initialise(Me.hwnd, mEngine, mScheduler)
     Debug.Print "8G5: 16 Attach subclass"
-    Call AttachWidgetInput(mInput)
+    
+' Phase IIA Stage 1B temporary diagnostic test.
+Call TestInputLifecycle(10)
+
+Call AttachWidgetInput(mInput)
+    
     Debug.Print "8G5: Startup completed"
     
     ' Demo: How to control the taskbar visibility at runtime
@@ -268,6 +273,8 @@ Public Sub vbFormSetup()
     
     ' now we paint the image using Cairo, (unfinished) Cairo HAS to load from file as the process to get Cairo to load from a collection is rather tricky using VB6 (Cairo requires a callback as input)
     'Call drawAlphaPngCairo(GetDC(0&), hVBFormHwnd, App.Path & "\player.png", 50, 350)
+
+
 
     On Error GoTo 0
     Exit Sub
@@ -668,17 +675,17 @@ CreateImage_Error:
 End Function
 
 Private Sub UnregisterImageEvents(ByVal img As cImageGDIP)
-    Dim I As Long
+    Dim i As Long
     Dim eventHost As cImageEventHost
 
     If Not mEventHostCollection Is Nothing Then
-        For I = mEventHostCollection.count To 1 Step -1
-            Set eventHost = mEventHostCollection(I)
+        For i = mEventHostCollection.count To 1 Step -1
+            Set eventHost = mEventHostCollection(i)
             If eventHost.bubblingEventImg Is img Then
                 Set eventHost.bubblingEventImg = Nothing
-                mEventHostCollection.Remove I
+                mEventHostCollection.Remove i
             End If
-        Next I
+        Next i
     End If
 
 End Sub
@@ -702,15 +709,15 @@ Public Sub RemoveVisual(ByVal visual As IVisual, _
 End Sub
 
 Private Sub UnregisterBranchEvents(ByVal branch As IVisual)
-    Dim eventHost As cImageEventHost, I As Long
+    Dim eventHost As cImageEventHost, i As Long
     If mEventHostCollection Is Nothing Then Exit Sub
-    For I = mEventHostCollection.count To 1 Step -1
-        Set eventHost = mEventHostCollection(I)
+    For i = mEventHostCollection.count To 1 Step -1
+        Set eventHost = mEventHostCollection(i)
         If mEngine.IsInBranch(eventHost.bubblingEventImg, branch) Then
             Set eventHost.bubblingEventImg = Nothing
-            mEventHostCollection.Remove I
+            mEventHostCollection.Remove i
         End If
-    Next I
+    Next i
 End Sub
 
 ' Optional runtime diagnostics: no new PNG files required.
@@ -1367,3 +1374,28 @@ End Sub
 Public Sub TestCompositeOpacity()
     Call TestCompositeOpacityPixels
 End Sub
+
+
+' Exercise input disposal and recreation without disturbing the engine.
+Private Sub TestInputLifecycle(ByVal testCount As Long)
+    Dim i As Long
+
+    If mInput Is Nothing Then Err.Raise 5, "TestInputLifecycle", "Input not initialised"
+
+    For i = 1 To testCount
+        Debug.Print "=== Input lifecycle test "; i; " of "; testCount; " ==="
+
+        Call TestWidgetInputDetach(mInput)
+
+        Call mInput.Shutdown
+        If mInput.WindowHandle <> 0 Then _
+            Err.Raise 5, "TestInputLifecycle", "Input HWND not cleared"
+        Set mInput = Nothing
+
+        Set mInput = New cWidgetInput
+        Call mInput.Initialise(Me.hwnd, mEngine, mScheduler)
+    Next i
+
+    Debug.Print "Input lifecycle: "; testCount; " cycles passed"
+End Sub
+
