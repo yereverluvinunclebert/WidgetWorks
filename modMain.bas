@@ -35,6 +35,9 @@ Public Enum VisualAnimationResult
     vaFailed = 6
 End Enum
 
+Private pbDebugMode As Boolean
+
+
 '---------------------------------------------------------------------------------------
 ' Procedure : Main
 ' Author    : beededea
@@ -474,6 +477,7 @@ End Sub
 
 ' Stage 8F: normal host shutdown, independent of the API window experiment.
 Public Sub thisForm_Unload()
+    'If Not InIde Then Call DestroyToolTip
     Unload fullScreenForm
 End Sub
 #If TWINBASIC Then
@@ -546,10 +550,19 @@ Public Sub CheckDictionaryPointerRoundTrip()
 End Sub
 #End If
 
+'---------------------------------------------------------------------------------------
+' Procedure : SetTaskbarVisibility
+' Author    : beededea
+' Date      : 16/12/2026
+' Purpose   :
+'---------------------------------------------------------------------------------------
+'
 Public Sub SetTaskbarVisibility(ByVal frm As Form, ByVal bShow As Boolean)
     Dim lStyle As Long
     
     ' Hide the window briefly so Windows refreshes the taskbar state
+    On Error GoTo SetTaskbarVisibility_Error
+
     ShowWindow frm.hwnd, SW_HIDE
     
     lStyle = GetWindowLong(frm.hwnd, GWL_EXSTYLE)
@@ -564,4 +577,60 @@ Public Sub SetTaskbarVisibility(ByVal frm As Form, ByVal bShow As Boolean)
     
     ' Restore the window
     ShowWindow frm.hwnd, SW_SHOW
+
+    On Error GoTo 0
+    Exit Sub
+
+SetTaskbarVisibility_Error:
+
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure SetTaskbarVisibility of Module modMain"
 End Sub
+
+
+'---------------------------------------------------------------------------------------
+' Procedure : InIDE
+' Author    :
+' Date      : 09/02/2021
+' Purpose   : checks whether the code is running in the VB6 IDE or not
+'---------------------------------------------------------------------------------------
+'
+Public Function InIde() As Boolean
+
+   On Error GoTo InIDE_Error
+
+    ' .30 DAEB 03/03/2021 frmMain.frm replaced the inIDE function that used a variant to one without
+    ' This will only be done if in the IDE
+    Debug.Assert InDebugMode
+    If pbDebugMode Then
+        InIde = True
+    End If
+
+   On Error GoTo 0
+   Exit Function
+
+InIDE_Error:
+
+    MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure InIDE of Module Module1"
+End Function
+
+
+'---------------------------------------------------------------------------------------
+' Procedure : InDebugMode
+' Author    : beededea
+' Date      : 02/03/2021
+' Purpose   : ' .30 DAEB 03/03/2021 frmMain.frm replaced the inIDE function that used a variant to one without
+'---------------------------------------------------------------------------------------
+'
+Private Function InDebugMode() As Boolean
+   On Error GoTo InDebugMode_Error
+
+    pbDebugMode = True
+    InDebugMode = True
+
+   On Error GoTo 0
+   Exit Function
+
+InDebugMode_Error:
+
+    MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure InDebugMode of Module Module1"
+End Function

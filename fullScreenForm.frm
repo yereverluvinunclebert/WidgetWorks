@@ -241,11 +241,11 @@ Public Sub vbFormSetup()
     
     ' Render the complete visual tree and present the finished bitmap once.
     Debug.Print "8G5: 13 Initial render and presentation"
-#If TWINBASIC Then
-    Call RedrawWidgets(True)
-#Else
-    Call RedrawWidgets
-#End If
+    #If TWINBASIC Then
+        Call RedrawWidgets(True)
+    #Else
+        Call RedrawWidgets
+    #End If
     mScheduledFrames = 0
     Debug.Print "8G5: 14 Initialise scheduler"
     Set mScheduler = New cWidgetScheduler
@@ -259,10 +259,12 @@ Public Sub vbFormSetup()
     Call AttachWidgetInput(mInput)
     Debug.Print "8G5: Startup completed"
     
-        
-        
+    ' Demo: How to control the taskbar visibility at runtime
     fullScreenForm.Caption = CanvasName
     Call SetTaskbarVisibility(fullScreenForm, True)
+    
+    'subclass the widget form to generate the balloon tooltip
+    'If Not InIde Then Call SubclassForm(fullScreenForm.hwnd, ObjPtr(fullScreenForm))
     
     ' now we paint the image using Cairo, (unfinished) Cairo HAS to load from file as the process to get Cairo to load from a collection is rather tricky using VB6 (Cairo requires a callback as input)
     'Call drawAlphaPngCairo(GetDC(0&), hVBFormHwnd, App.Path & "\player.png", 50, 350)
@@ -666,17 +668,17 @@ CreateImage_Error:
 End Function
 
 Private Sub UnregisterImageEvents(ByVal img As cImageGDIP)
-    Dim i As Long
+    Dim I As Long
     Dim eventHost As cImageEventHost
 
     If Not mEventHostCollection Is Nothing Then
-        For i = mEventHostCollection.count To 1 Step -1
-            Set eventHost = mEventHostCollection(i)
+        For I = mEventHostCollection.count To 1 Step -1
+            Set eventHost = mEventHostCollection(I)
             If eventHost.bubblingEventImg Is img Then
                 Set eventHost.bubblingEventImg = Nothing
-                mEventHostCollection.Remove i
+                mEventHostCollection.Remove I
             End If
-        Next i
+        Next I
     End If
 
 End Sub
@@ -700,15 +702,15 @@ Public Sub RemoveVisual(ByVal visual As IVisual, _
 End Sub
 
 Private Sub UnregisterBranchEvents(ByVal branch As IVisual)
-    Dim eventHost As cImageEventHost, i As Long
+    Dim eventHost As cImageEventHost, I As Long
     If mEventHostCollection Is Nothing Then Exit Sub
-    For i = mEventHostCollection.count To 1 Step -1
-        Set eventHost = mEventHostCollection(i)
+    For I = mEventHostCollection.count To 1 Step -1
+        Set eventHost = mEventHostCollection(I)
         If mEngine.IsInBranch(eventHost.bubblingEventImg, branch) Then
             Set eventHost.bubblingEventImg = Nothing
-            mEventHostCollection.Remove i
+            mEventHostCollection.Remove I
         End If
-    Next i
+    Next I
 End Sub
 
 ' Optional runtime diagnostics: no new PNG files required.

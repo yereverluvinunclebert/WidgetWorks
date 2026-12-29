@@ -15,6 +15,10 @@ Begin VB.Form menuForm
    Visible         =   0   'False
    Begin VB.Menu mnuMainMenu 
       Caption         =   "mainmenu"
+      Begin VB.Menu mnuRestart 
+         Caption         =   "Restart"
+         Visible         =   0   'False
+      End
       Begin VB.Menu mnuQuit 
          Caption         =   "Quit"
       End
@@ -58,3 +62,27 @@ mnuQuit_Click_Error:
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure mnuQuit_Click of Form menuForm"
 End Sub
 
+'---------------------------------------------------------------------------------------
+' Procedure : mnuRestart_Click
+' Author    : beededea
+' Date      : 28/12/2026
+' Purpose   :
+'---------------------------------------------------------------------------------------
+'
+Private Sub mnuRestart_Click()
+
+    On Error GoTo mnuRestart_Click_Error
+    
+    'Unload fullScreenForm
+
+    'Call fullScreenForm.vbFormSetup
+
+    'Error 5 (Native input already attached) in procedure vbFormSetup of Module modMain
+
+    On Error GoTo 0
+    Exit Sub
+
+mnuRestart_Click_Error:
+
+     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure mnuRestart_Click of Form menuForm"
+End Sub
