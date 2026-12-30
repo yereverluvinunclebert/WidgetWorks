@@ -68,6 +68,7 @@ Option Explicit
 ' Win32 / GDI
 ' ===========================
 
+
 Private mCol As Collection ' a standard VB6/TB-style internal collection to enable external enumeration ie. For Each img In gdipImageList
 
 'Private mDict As Object ' You will need a project reference to the Scripting.Dictionary
@@ -88,6 +89,10 @@ Private mImageWidth As Long
 Private mImageHeight As Long
 Private mImageOpacity As Integer
 
+Private mHasGdipLifetime As Boolean
+Private mClosing As Boolean
+Private mUseCount As Long
+
 '---------------------------------------------------------------------------------------
 ' Procedure : Class_Initialize
 ' Author    : beededea
@@ -96,30 +101,28 @@ Private mImageOpacity As Integer
 '---------------------------------------------------------------------------------------
 '
 Private Sub Class_Initialize()
+    Set mDict = New Dictionary
 
-    On Error GoTo Class_Initialize_Error
-        
-    ' old syntax for the MS Scripting dictionary
-    'Set mDict = CreateObject("Scripting.Dictionary")
-    
-    Set mDict = New Dictionary ' if you are using Cristian Buse's Dictionary replacement for the Scripting.Dictionary
-    
-    If gGdipImageListInstanceCount = 0 Then Call mGDIPImageList.initialiseGDIPStartup
-    
-    gGdipImageListInstanceCount = gGdipImageListInstanceCount + 1
-    
-    ' with image dimensions set to 0, the image's default dimensions will be extracted from the image itself
     mImageWidth = 0
     mImageHeight = 0
-    ImageOpacity = 100
-    
-    On Error GoTo 0
-    Exit Sub
+    mImageOpacity = 100
 
-Class_Initialize_Error:
+    If gGdipOrphanedCache Then _
+        Err.Raise 5, "cGdipImageList", "A previous GDI+ cleanup was abandoned"
+    If gGdipImageListInstanceCount < 0 Then _
+        Err.Raise 5, "cGdipImageList", "Invalid GDI+ instance count"
 
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Class_Initialize of Class Module cGdipImageList"
+    If gGdipImageListInstanceCount = 0 Then
+        Call mGDIPImageList.initialiseGDIPStartup
+    ElseIf lngGDI = 0 Then
+        Err.Raise 5, "cGdipImageList", "GDI+ token missing"
+    End If
+
+    gGdipImageListInstanceCount = gGdipImageListInstanceCount + 1
+    mHasGdipLifetime = True
 End Sub
+
+
 
 '---------------------------------------------------------------------------------------
 ' Procedure : Class_Terminate
@@ -131,25 +134,16 @@ End Sub
 Private Sub Class_Terminate()
     On Error GoTo Class_Terminate_Error
 
-    ' Clear the whole image list
-    Clear
-    
-    Set mDict = Nothing
-    
-    gGdipImageListInstanceCount = gGdipImageListInstanceCount - 1
-        
-    ' Only Shutdown GDI+ when there are no users of this class left
-    If lngGDI Then
-        If gGdipImageListInstanceCount = 0 Then Call mGDIPImageList.shutdownGdiplus
-    End If
-    
-    On Error GoTo 0
+    Call Shutdown
     Exit Sub
 
 Class_Terminate_Error:
-
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Class_Terminate of Class Module cGdipImageList"
+    ' There is no caller that can retry once this object is destroyed.
+    ' Preserve the global count/token rather than claim successful cleanup.
+    If mHasGdipLifetime Then gGdipOrphanedCache = True
+    Debug.Print "cGdipImageList termination: " ; Err.Number ; Err.Description
 End Sub
+    
 
 '---------------------------------------------------------------------------------------
 ' Procedure : NewEnum
@@ -178,10 +172,10 @@ End Property
 ' Purpose   : Obtain the current count of items in the dictionary
 '---------------------------------------------------------------------------------------
 '
-Public Property Get Count() As Long
+Public Property Get count() As Long
     On Error GoTo Count_Error
 
-    Count = mDict.Count
+    count = mDict.Count
 
     On Error GoTo 0
     Exit Property
@@ -342,20 +336,33 @@ End Function
 '---------------------------------------------------------------------------------------
 '
 Public Sub Remove(ByVal Key As String)
-    On Error GoTo Remove_Error
+    Dim status As Long
+    
+#If TWINBASIC Then
+    Dim gpImage As LongPtr
+#Else
+    Dim gpImage As Long
+#End If
 
-    If mDict.Exists(Key) Then
-        ' GDI+ delete
-        GdipDisposeImage mDict(Key) 'NOT DeleteObject mDict(Key)
-        mDict.Remove Key
+    ' Cached handles may still be borrowed by attached visuals.
+    If mUseCount <> 0 Then _
+        Err.Raise 5, "cGdipImageList.Remove", "Image list still in use"
+
+    If mDict Is Nothing Then Exit Sub
+    If Not mDict.Exists(Key) Then Exit Sub
+
+    gpImage = mDict(Key)
+    If gpImage <> 0 Then
+        status = GdipDisposeImage(gpImage)
+        If status <> 0 Then _
+            Err.Raise vbObjectError + 2090, "cGdipImageList.Remove", _
+                      "GdipDisposeImage: " & Key & ", status " & status
+
+        ' Native disposal succeeded. Never dispose this handle again.
+        mDict(Key) = 0&
     End If
 
-    On Error GoTo 0
-    Exit Sub
-
-Remove_Error:
-
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Remove of Class Module cGdipImageList"
+    Call mDict.Remove(Key)
 End Sub
 
 '---------------------------------------------------------------------------------------
@@ -369,22 +376,17 @@ End Sub
 '
 Public Sub Clear()
     Dim k As Variant
-    On Error GoTo Clear_Error
 
+    If mUseCount <> 0 Then _
+        Err.Raise 5, "cGdipImageList.Clear", "Image list still in use"
+
+    If mDict Is Nothing Then Exit Sub
+    If mDict.Count = 0 Then Exit Sub
+
+    ' Keys returns a snapshot, so removing entries is safe here.
     For Each k In mDict.Keys
-        ' GDI+ delete
-        GdipDisposeImage mDict(k) 'NOT DeleteObject mDict(k)
-    Next
-    
-    ' this should not be here if TB and using a TB collection
-    mDict.RemoveAll
-
-    On Error GoTo 0
-    Exit Sub
-
-Clear_Error:
-
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Clear of Class Module cGdipImageList"
+        Call Remove(CStr(k))
+    Next k
 End Sub
 
 '---------------------------------------------------------------------------------------
@@ -400,17 +402,13 @@ Public Function GetImage(ByVal Key As String) As LongPtr
 #Else
 Public Function GetImage(ByVal Key As String) As Long
 #End If
-    On Error GoTo GetImage_Error
+    Call RequireOpen
+    If Not mDict.Exists(Key) Then _
+        Err.Raise 5, "cGdipImageList.GetImage", "Image key not found: " & Key
 
-    If Not mDict.Exists(Key) Then Err.Raise 5, , "Image key not found"
     GetImage = mDict(Key)
-
-    On Error GoTo 0
-    Exit Function
-
-GetImage_Error:
-
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure GetImage of Class Module cGdipImageList"
+    If GetImage = 0 Then _
+        Err.Raise 5, "cGdipImageList.GetImage", "Image handle unavailable: " & Key
 End Function
 
 '---------------------------------------------------------------------------------------
@@ -421,23 +419,14 @@ End Function
 '---------------------------------------------------------------------------------------
 '
 Public Sub AddImage(ByVal Key As String, ByVal FilePath As String)
+    Call RequireOpen
 
-    On Error GoTo AddImage_Error
+    If mDict.Exists(Key) Then _
+        Err.Raise 457, "cGdipImageList.AddImage", "Key already exists: " & Key
+    If Not fFExists(FilePath) Then _
+        Err.Raise 53, "cGdipImageList.AddImage", "File not found: " & FilePath
 
-    If mDict.Exists(Key) Then Err.Raise 457, , "Key already exists"
-    
-    If fFExists(FilePath) Then
-        resizeAndLoadImgToDict mDict, Key, FilePath, mImageWidth, mImageHeight, , mImageOpacity
-    Else
-        MsgBox " File not found " & FilePath
-    End If
-
-    On Error GoTo 0
-    Exit Sub
-
-AddImage_Error:
-
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure AddImage of Class Module cGdipImageList"
+    Call resizeAndLoadImgToDict(mDict, Key, FilePath, mImageWidth, mImageHeight, , mImageOpacity)
 End Sub
 
 '---------------------------------------------------------------------------------------
@@ -478,23 +467,53 @@ End Function
 '
 #If TWINBASIC Then
 Public Function bitmap(ByVal Key As String) As LongPtr
-    Dim gpImage As LongPtr: gpImage = 0
 #Else
 Public Function bitmap(ByVal Key As String) As Long
-    Dim gpImage As Long: gpImage = 0
 #End If
-    
-    On Error GoTo Picture_Error
-
-    If Not mDict.Exists(Key) Then Err.Raise 5, , "Image key not found"
-    
     bitmap = GetImage(Key)
-
-    On Error GoTo 0
-    Exit Function
-
-Picture_Error:
-
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Picture of Class Module cGdipImageList"
 End Function
+
+' Reject new work on a closed or partially closed cache.
+Private Sub RequireOpen()
+    If Not mHasGdipLifetime Or mClosing Then _
+        Err.Raise 5, "cGdipImageList", "Image list is closed or closing"
+    If lngGDI = 0 Then _
+        Err.Raise 5, "cGdipImageList", "GDI+ token missing"
+End Sub
+
+' An engine or surface reserves use of the image list.
+Friend Sub AcquireUse()
+    Call RequireOpen
+    mUseCount = mUseCount + 1
+End Sub
+
+' Release a reservation only after its native dependencies are gone.
+Friend Sub ReleaseUse()
+    If mUseCount <= 0 Then _
+        Err.Raise 5, "cGdipImageList.ReleaseUse", "No image-list reservation to release"
+    mUseCount = mUseCount - 1
+End Sub
+
+' Dispose cached bitmaps before releasing the shared GDI+ lifetime.
+Public Sub Shutdown()
+    If Not mHasGdipLifetime Then Exit Sub
+
+    If mUseCount <> 0 Then _
+        Err.Raise 5, "cGdipImageList.Shutdown", "Image list still in use: " & mUseCount
+
+    ' Refuse new work, but allow a failed Shutdown to be retried.
+    mClosing = True
+
+    If gGdipImageListInstanceCount <= 0 Or lngGDI = 0 Then _
+        Err.Raise 5, "cGdipImageList.Shutdown", "Invalid GDI+ lifetime"
+
+    Call Clear
+
+    If gGdipImageListInstanceCount = 1 Then
+        Call mGDIPImageList.shutdownGdiplus
+    End If
+
+    gGdipImageListInstanceCount = gGdipImageListInstanceCount - 1
+    mHasGdipLifetime = False
+End Sub
 

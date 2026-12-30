@@ -264,6 +264,9 @@ Public Sub vbFormSetup()
     Call InitialiseImageSurfacesFromXML
     Debug.Print "Root children: " & mRoot.ChildCount & "; cached images: " & thisImageList.count
     
+    
+    ' Call TestImageListLifetime
+    
     ' Render the complete visual tree and present the finished bitmap once.
     Debug.Print "8G5: 13 Initial render and presentation"
     #If TWINBASIC Then
@@ -379,7 +382,7 @@ End Sub
 ' Unload the host only after WidgetWorks has shut down successfully.
 Private Sub Form_Unload(Cancel As Integer)
     On Error GoTo Form_Unload_Error
-
+    
     'Call TestWidgetShutdown
     
     Call ShutdownWidgetEngine
@@ -495,7 +498,8 @@ Public Sub InitialiseImageSurfacesFromXML()
     If fFExists(xmlFileToLoad) Then
         objxmldoc.Load xmlFileToLoad
     Else
-        MsgBox "The XML file that contains the image data is missing " & xmlFileToLoad
+        Err.Raise 53, "InitialiseImageSurfacesFromXML", _
+                  "XML file not found: " & xmlFileToLoad
     End If
     
     ' obtain the overall widget width and height
@@ -571,7 +575,8 @@ Public Sub InitialiseImageSurfacesFromXML()
                     Call addThisImage(GAUGE_CANVAS_NAME, sName, hOffset, vOffset, width, height, sName, opacity, vbNullString, False)
                     
                 Else
-                    MsgBox "Error, this PNG resource file seems to be missing " & pngFileToLoad
+                    Err.Raise 53, "InitialiseImageSurfacesFromXML", _
+                              "PNG resource not found: " & pngFileToLoad
                 End If
 
             End If
@@ -586,9 +591,7 @@ Public Sub InitialiseImageSurfacesFromXML()
     Exit Sub
 
 InitialiseImageSurfacesFromXML_Error:
-
-    MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure InitialiseImageSurfacesFromXML, line " & Erl & "."
-
+    Err.Raise Err.Number, "fullScreenForm.InitialiseImageSurfacesFromXML", Err.Description
 End Sub
 
 '---------------------------------------------------------------------------------------
@@ -657,7 +660,7 @@ Public Sub addThisImage(ByVal thisCanvasName As String, ByVal thisKey As String,
     Exit Sub
 
 addThisImage_Error:
-    MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure addThisImage of Form fullScreenForm"
+    Err.Raise Err.Number, "fullScreenForm.addThisImage", Err.Description
 End Sub
 
 '---------------------------------------------------------------------------------------
@@ -680,8 +683,7 @@ Public Sub addSingleImagesToFullScreenDisplay()
     Exit Sub
 
 addSingleImagesToFullScreenDisplay_Error:
-
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure addSingleImagesToFullScreenDisplay of Module modMain"
+    Err.Raise Err.Number, "fullScreenForm.addSingleImagesToFullScreenDisplay", Err.Description
 End Sub
 
 ' Stage 5: move the logical gauge without modifying any individual image offsets.
@@ -1504,7 +1506,7 @@ Public Sub ShutdownWidgetEngine()
     Set mSurface = Nothing
 
     Debug.Print "Shutdown: image list"
-    ' The last image-list owner releases its bitmaps and GDI+.
+    If Not thisImageList Is Nothing Then Call thisImageList.Shutdown
     Set thisImageList = Nothing
 
     ' The HDC belongs to the form, not the engine.

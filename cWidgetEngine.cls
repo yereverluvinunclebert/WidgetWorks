@@ -22,6 +22,8 @@ Public Sub Initialise(ByVal imageList As cGdipImageList, _
                       ByVal rootName As String, _
                       ByVal rootWidth As Long, ByVal rootHeight As Long)
     If Not mRoot Is Nothing Then Err.Raise 5, "cWidgetEngine.Initialise", "Engine already initialised"
+    If Not mImageList Is Nothing Then _
+        Err.Raise 5, "cWidgetEngine.Initialise", "Image list still retained"
     If imageList Is Nothing Then Err.Raise 5, "cWidgetEngine.Initialise", "Image list required"
     If rootWidth <= 0 Or rootHeight <= 0 Then Err.Raise 5, "cWidgetEngine.Initialise", "Invalid root dimensions"
     Dim canvas As clsWidgetCanvas
@@ -29,6 +31,7 @@ Public Sub Initialise(ByVal imageList As cGdipImageList, _
     canvas.Name = rootName
     canvas.width = rootWidth
     canvas.height = rootHeight
+    Call imageList.AcquireUse
     Set mImageList = imageList
     Set mRoot = canvas
 End Sub
@@ -48,7 +51,10 @@ Public Sub Shutdown()
     End If
     Set child = Nothing
     Set mRoot = Nothing
-    Set mImageList = Nothing
+    If Not mImageList Is Nothing Then
+        Call mImageList.ReleaseUse
+        Set mImageList = Nothing
+    End If
 End Sub
 
 Private Sub Class_Terminate()
@@ -162,6 +168,8 @@ Public Function CreateImage(ByVal parentCanvas As clsWidgetCanvas, _
                             Optional ByVal thisOpacity As Integer = 100, _
                             Optional ByVal thisTooltip As String = "") As cImageGDIP
     Dim img As cImageGDIP
+    Dim cleanupDescription As String
+    
 #If TWINBASIC Then
     Dim thisBitmap As LongPtr, attached As Boolean
 #Else
@@ -201,12 +209,26 @@ Public Function CreateImage(ByVal parentCanvas As clsWidgetCanvas, _
 CreateImage_Error:
     errNumber = Err.Number
     errDescription = Err.Description
-    If attached Then parentCanvas.RemoveChild img
+    Resume CreateImageCleanup
+
+CreateImageCleanup:
+    On Error GoTo CreateImageCleanup_Error
+
+    ' Release the borrowed handle before removing the visual from its owner.
     If Not img Is Nothing Then
-        img.UnlockBitmap
+        Call img.UnlockBitmap
         img.bitmap = 0
     End If
+
+    If attached Then Call parentCanvas.RemoveChild(img)
+
+    On Error GoTo 0
     Err.Raise errNumber, "CreateImage", errDescription
+
+CreateImageCleanup_Error:
+    cleanupDescription = Err.Description
+    Err.Raise errNumber, "CreateImage", errDescription & _
+              " | rollback failed: " & cleanupDescription
 End Function
 
 ' Host must first cancel animation/capture and detach its event sinks.

@@ -97,7 +97,8 @@ Public Declare Function GdipDrawImageRectI Lib "gdiplus" _
      ByVal height As Long) As Long
 Public Declare Function GdipDeleteGraphics Lib "GdiPlus.dll" (ByVal graphics As Long) As Long
 Public Declare Function GdipReleaseDC Lib "GdiPlus.dll" (ByVal graphics As Long, ByVal hDC As Long) As Long
-Public Declare Function GdiplusShutdown Lib "gdiplus" (ByVal Token As Long) As Long
+'Public Declare Function GdiplusShutdown Lib "gdiplus" (ByVal Token As Long) As Long
+Public Declare Sub GdiplusShutdown Lib "gdiplus" (ByVal Token As Long)
 Public Declare Function SetWindowPos Lib "user32.dll" (ByVal hwnd As Long, ByVal hWndInsertAfter As Long, ByVal x As Long, ByVal y As Long, ByVal CX As Long, ByVal CY As Long, ByVal wFlags As Long) As Long
 Public Type BitmapData
     width As Long

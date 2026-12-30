@@ -463,8 +463,7 @@ Public Sub addSingleImagesToImageList()
 
 addSingleImagesToImageList_Error:
 
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure addSingleImagesToImageList of Module modMain"
-
+    Err.Raise Err.Number, "modMain.addSingleImagesToImageList", Err.Description
 End Sub
 
 '---------------------------------------------------------------------------------------
@@ -485,7 +484,7 @@ End Sub
 ' This is a size/selected-offset sanity check, not proof of API ABI correctness.
 Public Sub CheckWdlNativeLayout()
     Dim startup As GdiplusStartupInput
-    Dim data As BitmapData
+    Dim Data As BitmapData
     Dim hdr As BITMAPINFOHEADER
     Dim info As BITMAPINFO
     Dim blend As BLENDFUNCTION
@@ -500,16 +499,16 @@ Public Sub CheckWdlNativeLayout()
     Call CheckWdlSize("LongPtr", LenB(pointer), 8)
     Call CheckWdlSize("GdiplusStartupInput", LenB(startup), 24)
     Call CheckWdlSize("GdiplusStartupInput.DebugEventCallback offset", VarPtr(startup.DebugEventCallback) - VarPtr(startup), 8)
-    Call CheckWdlSize("BitmapData", LenB(data), 32)
-    Call CheckWdlSize("BitmapData.Reserved offset", VarPtr(data.Reserved) - VarPtr(data), 24)
+    Call CheckWdlSize("BitmapData", LenB(Data), 32)
+    Call CheckWdlSize("BitmapData.Reserved offset", VarPtr(Data.Reserved) - VarPtr(Data), 24)
 #Else
     Call CheckWdlSize("LongPtr", LenB(pointer), 4)
     Call CheckWdlSize("GdiplusStartupInput", LenB(startup), 16)
     Call CheckWdlSize("GdiplusStartupInput.DebugEventCallback offset", VarPtr(startup.DebugEventCallback) - VarPtr(startup), 4)
-    Call CheckWdlSize("BitmapData", LenB(data), 24)
-    Call CheckWdlSize("BitmapData.Reserved offset", VarPtr(data.Reserved) - VarPtr(data), 20)
+    Call CheckWdlSize("BitmapData", LenB(Data), 24)
+    Call CheckWdlSize("BitmapData.Reserved offset", VarPtr(Data.Reserved) - VarPtr(Data), 20)
 #End If
-    Call CheckWdlSize("BitmapData.Scan0 offset", VarPtr(data.scan0) - VarPtr(data), 16)
+    Call CheckWdlSize("BitmapData.Scan0 offset", VarPtr(Data.scan0) - VarPtr(Data), 16)
     Call CheckWdlSize("BITMAPINFOHEADER", LenB(hdr), 40)
     Call CheckWdlSize("BITMAPINFO", LenB(info), 44)
     Call CheckWdlSize("BLENDFUNCTION", LenB(blend), 4)
@@ -568,7 +567,7 @@ Public Sub SetTaskbarVisibility(ByVal frm As Form, ByVal bShow As Boolean)
 #If TWINBASIC Then
     lStyle = CLng(GetWindowLongA(frm.hWnd, GWL_EXSTYLE))
 #Else
-    lStyle = GetWindowLong(frm.hWnd, GWL_EXSTYLE)
+    lStyle = GetWindowLong(frm.hwnd, GWL_EXSTYLE)
 #End If
 
     If bShow Then
@@ -580,7 +579,7 @@ Public Sub SetTaskbarVisibility(ByVal frm As Form, ByVal bShow As Boolean)
 #If TWINBASIC Then
     Call SetWindowLongA(frm.hWnd, GWL_EXSTYLE, lStyle)
 #Else
-    Call SetWindowLong(frm.hWnd, GWL_EXSTYLE, lStyle)
+    Call SetWindowLong(frm.hwnd, GWL_EXSTYLE, lStyle)
 #End If
 
     ' Restore the window.
@@ -642,3 +641,48 @@ InDebugMode_Error:
 
     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure InDebugMode of Module Module1"
 End Function
+
+Public Sub TestImageListLifetime()
+    Dim testList As cGdipImageList
+    Dim oldCount As Long
+#If TWINBASIC Then
+    Dim oldToken As LongPtr
+#Else
+    Dim oldToken As Long
+#End If
+
+    oldCount = gGdipImageListInstanceCount
+    oldToken = lngGDI
+
+    Set testList = New cGdipImageList
+    Call testList.AddImage("one", App.Path & "\tardis.png")
+    Call testList.AddImage("two", App.Path & "\player.png")
+
+    If gGdipImageListInstanceCount <> oldCount + 1 Then _
+        Err.Raise 5, "TestImageListLifetime", "Incorrect instance count"
+
+    If oldToken <> 0 Then
+        If lngGDI <> oldToken Then _
+            Err.Raise 5, "TestImageListLifetime", "Unexpected token change"
+    End If
+
+    Call testList.Remove("one")
+    If testList.count <> 1 Then _
+        Err.Raise 5, "TestImageListLifetime", "Remove failed"
+
+    Call testList.Shutdown
+    If testList.count <> 0 Then _
+        Err.Raise 5, "TestImageListLifetime", "Cache was not emptied"
+
+    Call testList.Shutdown
+    If gGdipImageListInstanceCount <> oldCount Then _
+        Err.Raise 5, "TestImageListLifetime", "Shutdown changed the count incorrectly"
+
+    Set testList = Nothing
+
+    If lngGDI <> oldToken Or gGdipImageListInstanceCount <> oldCount Then _
+        Err.Raise 5, "TestImageListLifetime", "Lifetime not restored"
+
+    Debug.Print "Stage 1C2: independent image list passed"
+End Sub
+

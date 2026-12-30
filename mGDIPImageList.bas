@@ -19,8 +19,8 @@ End Type
 Private Type CompositeRectF
     x As Single
     y As Single
-    Width As Single
-    Height As Single
+    width As Single
+    height As Single
 End Type
 Private Declare Function GdipGetVisibleClipBounds Lib "gdiplus" _
     (ByVal graphics As Long, ByRef bounds As CompositeRectF) As Long
@@ -57,7 +57,7 @@ Private Declare PtrSafe Function GdipGetImageEncoders Lib "gdiplus" (ByVal numEn
 Private Declare Function GdipDrawImagePointsRect Lib "gdiplus" _
     (ByVal gpGraphics As Long, ByVal image As Long, _
      ByRef points As VisualPointF, ByVal count As Long, _
-     ByVal srcX As Single, ByVal srcY As Single, _
+     ByVal SrcX As Single, ByVal SrcY As Single, _
      ByVal srcWidth As Single, ByVal srcHeight As Single, _
      ByVal srcUnit As Long, ByVal imageAttributes As Long, _
      ByVal Callback As Long, ByVal CallbackData As Long) As Long
@@ -93,38 +93,39 @@ Public Declare Function GdipDisposeImage Lib "gdiplus" _
     (ByVal image As Long) As Long
 
 Private Declare Function GdipCreateHBITMAPFromBitmap Lib "gdiplus" (ByVal bitmap As Long, ByRef hbmReturn As Long, ByVal background As Long) As Long
-Private Declare Function GdipGetImageWidth Lib "GdiPlus.dll" (ByVal image As Long, Width As Long) As Long
-Private Declare Function GdipGetImageHeight Lib "GdiPlus.dll" (ByVal image As Long, Height As Long) As Long
+Private Declare Function GdipGetImageWidth Lib "GdiPlus.dll" (ByVal image As Long, width As Long) As Long
+Private Declare Function GdipGetImageHeight Lib "GdiPlus.dll" (ByVal image As Long, height As Long) As Long
 Private Declare Function GdipCreateBitmapFromScan0 Lib "gdiplus" (ByVal dx As Long, ByVal dy As Long, ByVal Stride As Long, ByVal PixelFormat As Long, ByVal pScanData As Long, image As Long) As Long
 Private Declare Function GdipGetImageGraphicsContext Lib "gdiplus" (ByVal img As Long, Context As Long) As Long
 Private Declare Function GdipSetPixelOffsetMode Lib "gdiplus" (ByVal Context As Long, ByVal PixOffsetMode As Long) As Long
-Private Declare Function GdipSetInterpolationMode Lib "GdiPlus.dll" (ByVal Graphics As Long, ByVal InterMode As Long) As Long
-Private Declare Function GdipSetSmoothingMode Lib "GdiPlus.dll" (ByVal Graphics As Long, ByVal SmoothingMode As Long) As Long
-Private Declare Function GdipDisposeImageAttributes Lib "gdiplus" (ByVal imageattr As Long) As Long
-Private Declare Function GdipCreateImageAttributes Lib "gdiplus" (ByRef imageattr As Long) As Long
-Private Declare Function GdipSetImageAttributesColorMatrix Lib "gdiplus" (ByVal imageattr As Long, ByVal ClrAdjType As ColorAdjustType, ByVal enableFlag As Long, colourMatrix As Any, grayMatrix As Any, ByVal flags As ColorMatrixFlags) As GpStatus
+Private Declare Function GdipSetInterpolationMode Lib "GdiPlus.dll" (ByVal graphics As Long, ByVal InterMode As Long) As Long
+Private Declare Function GdipSetSmoothingMode Lib "GdiPlus.dll" (ByVal graphics As Long, ByVal SmoothingMode As Long) As Long
+Private Declare Function GdipDisposeImageAttributes Lib "gdiplus" (ByVal imageAttr As Long) As Long
+Private Declare Function GdipCreateImageAttributes Lib "gdiplus" (ByRef imageAttr As Long) As Long
+Private Declare Function GdipSetImageAttributesColorMatrix Lib "gdiplus" (ByVal imageAttr As Long, ByVal ClrAdjType As ColorAdjustType, ByVal enableFlag As Long, colourMatrix As Any, grayMatrix As Any, ByVal flags As ColorMatrixFlags) As GpStatus
 Private Declare Function GdipDrawImageRectRectI Lib "gdiplus" (ByVal Context As Long, ByVal image As Long, ByVal dstX As Long, ByVal dstY As Long, ByVal dstWidth As Long, ByVal dstHeight As Long, ByVal SrcX As Long, ByVal SrcY As Long, ByVal srcWidth As Long, ByVal srcHeight As Long, ByVal srcUnit As Long, ByVal imageAttributes As Long, ByVal Callback As Long, ByVal CallbackData As Long) As Long
-Private Declare Function GdipDeleteGraphics Lib "GdiPlus.dll" (ByVal Graphics As Long) As Long
+Private Declare Function GdipDeleteGraphics Lib "GdiPlus.dll" (ByVal graphics As Long) As Long
 Private Declare Function GdipGetImageEncodersSize Lib "gdiplus" (numEncoders As Long, Size As Long) As GpStatus
 Private Declare Function GdipGetImageEncoders Lib "gdiplus" (ByVal numEncoders As Long, ByVal Size As Long, encoders As Any) As GpStatus
-Private Declare Function GdiplusShutdown Lib "gdiplus" (ByVal Token As Long) As Long
+Private Declare Sub GdiplusShutdown Lib "gdiplus" (ByVal Token As Long)
+'Private Declare Function GdiplusShutdown Lib "gdiplus" (ByVal Token As Long) As Long
 Private Declare Function GdiplusStartup Lib "GdiPlus.dll" (Token As Long, gdipInput As GDIPLUS_STARTINPUT, GdiplusStartupOutput As Long) As Long
 Private Declare Function GdipCreateBitmapFromHBITMAP Lib "GdiPlus.dll" (ByVal hBmp As Long, ByVal hPal As Long, GpBitmap As Long) As Long
 
 ' APIs image cropping
 Private Declare Function GdipGetImagePixelFormat Lib "gdiplus" (ByVal image As Long, ByRef PixelFormat As Long) As Long
-Private Declare Function GdipCloneBitmapAreaI Lib "gdiplus" (ByVal x As Long, ByVal y As Long, ByVal Width As Long, ByVal Height As Long, ByVal PixelFormat As Long, ByVal srcBitmap As Long, dstBitmap As Long) As GpStatus
+Private Declare Function GdipCloneBitmapAreaI Lib "gdiplus" (ByVal x As Long, ByVal y As Long, ByVal width As Long, ByVal height As Long, ByVal PixelFormat As Long, ByVal srcBitmap As Long, dstBitmap As Long) As GpStatus
 
 Private Declare Function GdipCreateFromHDC Lib "gdiplus" _
-    (ByVal hDC As Long, ByRef Graphics As Long) As Long
+    (ByVal hDC As Long, ByRef graphics As Long) As Long
 
 Private Declare Function GdipDrawImageRectI Lib "gdiplus" _
-    (ByVal Graphics As Long, _
+    (ByVal graphics As Long, _
      ByVal image As Long, _
      ByVal x As Long, _
      ByVal y As Long, _
-     ByVal Width As Long, _
-     ByVal Height As Long) As Long
+     ByVal width As Long, _
+     ByVal height As Long) As Long
      
 ' Windows constants Start
 
@@ -287,10 +288,9 @@ End Enum
 
 #If TWINBASIC Then
 ' Enum vars for GDI+ colour matrix STARTS
- 
-' Enum vars for GDI+ colour matrix ENDS
 
 Public lngGDI As LongPtr
+
 Private gdipInit As GdiplusStartupInput
 #Else
 Public Enum SmoothingModeEnum
@@ -323,7 +323,11 @@ End Enum
 
 Public lngGDI As Long
 Private gdipInit As GDIPLUS_STARTINPUT
+
 #End If
+
+' A resource owner was destroyed without completing native cleanup.
+Public gGdipOrphanedCache As Boolean
 
 '#If TWINBASIC Then
 '    ' Wrapper around TwinBasic's collection
@@ -363,7 +367,7 @@ Private Declare PtrSafe Function OpenFile Lib "kernel32" (ByVal lpFileName As St
 ' Purpose   : Obtain a stdPicture handle to a bitmap image from collection or provided by a GDIP function
 '---------------------------------------------------------------------------------------
 '
-Public Function fBmpToStdPicture(ByVal lhImageBitmap As LongPtr, ByVal Width As Long, ByVal Height As Long) As StdPicture
+Public Function fBmpToStdPicture(ByVal lhImageBitmap As LongPtr, ByVal width As Long, ByVal height As Long) As StdPicture
 
     Dim hDC As LongPtr: hDC = 0
     Dim hDibBitmap As LongPtr: hDibBitmap = 0
@@ -383,7 +387,7 @@ Private Declare Function PathIsDirectory Lib "shlwapi" Alias "PathIsDirectoryA" 
 ' Purpose   : Obtain a stdPicture handle to a bitmap image from collection or provided by a GDIP function
 '---------------------------------------------------------------------------------------
 '
-Public Function fBmpToStdPicture(ByVal lhImageBitmap As Long, ByVal Width As Long, ByVal Height As Long) As StdPicture
+Public Function fBmpToStdPicture(ByVal lhImageBitmap As Long, ByVal width As Long, ByVal height As Long) As StdPicture
 
     Dim hDC As Long: hDC = 0
     Dim hDibBitmap As Long: hDibBitmap = 0
@@ -401,13 +405,13 @@ Public Function fBmpToStdPicture(ByVal lhImageBitmap As Long, ByVal Width As Lon
 
     'GDI+ API to determine image dimensions - note that using GDIP to resize can result in ghost boundaries or 'edging'
     Call GdipGetImageWidth(lhImageBitmap, dx) ' cairo_image_surface_get_width ' the width of the surface in pixels.
-    If Width <= 0 Then Width = dx ' if no supplied width then use the original width
+    If width <= 0 Then width = dx ' if no supplied width then use the original width
     
     Call GdipGetImageHeight(lhImageBitmap, dy) ' cairo_image_surface_get_height ()
-    If Height <= 0 Then Height = dy
+    If height <= 0 Then height = dy
 
     ' create an alpha channel RGB DIB target bitmap
-    hDibBitmap = fCreateNewGdipDIBsection(Width, Height, hDC)
+    hDibBitmap = fCreateNewGdipDIBsection(width, height, hDC)
 
     If hDibBitmap <> 0 Then
         ' select the bitmap into the memory DC
@@ -422,7 +426,7 @@ Public Function fBmpToStdPicture(ByVal lhImageBitmap As Long, ByVal Width As Lon
     GdipCreateFromHDC hDC, lhGraphics
 
     ' Draw image (scaled if required)
-    GdipDrawImageRectI lhGraphics, lhImageBitmap, 0, 0, Width, Height
+    GdipDrawImageRectI lhGraphics, lhImageBitmap, 0, 0, width, height
 
     ' Convert hDibBitmap to StdPicture
     Set fBmpToStdPicture = fOleCreatePicFromHBitmap(hDibBitmap) ' return
@@ -728,10 +732,10 @@ End Function
 '---------------------------------------------------------------------------------------
 '
 #If TWINBASIC Then
-Private Function createGdipBitmap(SrcImg As LongPtr, dxSrc As Long, dySrc As Long, dxDst As Long, dyDst As Long, Opacity As Integer) As LongPtr
+Private Function createGdipBitmap(SrcImg As LongPtr, dxSrc As Long, dySrc As Long, dxDst As Long, dyDst As Long, opacity As Integer) As LongPtr
     Dim img As LongPtr, Ctx As LongPtr, imgAttr As LongPtr
 #Else
-Private Function createGdipBitmap(SrcImg As Long, dxSrc As Long, dySrc As Long, dxDst As Long, dyDst As Long, Opacity As Integer) As Long
+Private Function createGdipBitmap(SrcImg As Long, dxSrc As Long, dySrc As Long, dxDst As Long, dyDst As Long, opacity As Integer) As Long
     Dim img As Long, Ctx As Long, imgAttr As Long
 #End If
     Dim clrMatrix As ColorMatrix
@@ -741,14 +745,14 @@ Private Function createGdipBitmap(SrcImg As Long, dxSrc As Long, dySrc As Long, 
 
     If SrcImg = 0 Or dxSrc <= 0 Or dySrc <= 0 Or dxDst <= 0 Or dyDst <= 0 Then _
         Err.Raise 5, "createGdipBitmap", "Invalid bitmap dimensions or source"
-    If Opacity < 0 Or Opacity > 100 Then Err.Raise 5, "createGdipBitmap", "Opacity must be 0 to 100"
+    If opacity < 0 Or opacity > 100 Then Err.Raise 5, "createGdipBitmap", "Opacity must be 0 to 100"
     If CDbl(dxDst) * 4# > 2147483647# Then Err.Raise 6, "createGdipBitmap", "Stride exceeds Long range"
 
     ' Preserve the original PARGB format, quality settings and colour matrix.
     clrMatrix.m(0, 0) = 1!
     clrMatrix.m(1, 1) = 1!
     clrMatrix.m(2, 2) = 1!
-    clrMatrix.m(3, 3) = CSng(CDbl(Opacity) / 100#)
+    clrMatrix.m(3, 3) = CSng(CDbl(opacity) / 100#)
     clrMatrix.m(4, 4) = 1!
 
 ' WDL scan0 is ByRef As Any; explicitly pass a null address.
@@ -795,10 +799,10 @@ End Sub
 ' Stage 8F: the decoder receives a Unicode filename, not an arbitrary Byte-array pointer.
 ' The independent resized bitmap is the only image retained by the caller.
 #If TWINBASIC Then
-Private Function LoadScaledFileBitmap(ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, ByVal ImageOpacity As Integer) As LongPtr
+Private Function LoadScaledFileBitmap(ByVal strFilename As String, ByVal width As Long, ByVal height As Long, ByVal ImageOpacity As Integer) As LongPtr
     Dim img As LongPtr, picBitmap As LongPtr, dx As Long, dy As Long
 #Else
-Private Function LoadScaledFileBitmap(ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, ByVal ImageOpacity As Integer) As Long
+Private Function LoadScaledFileBitmap(ByVal strFilename As String, ByVal width As Long, ByVal height As Long, ByVal ImageOpacity As Integer) As Long
     Dim img As Long, picBitmap As Long, dx As Long, dy As Long
 #End If
     Dim status As Long, errNumber As Long, errDescription As String
@@ -808,9 +812,9 @@ Private Function LoadScaledFileBitmap(ByVal strFilename As String, ByVal Width A
     Call CheckImageLoadStatus(GdipCreateBitmapFromFile(StrPtr(strFilename), img), "Open " & strFilename)
     Call CheckImageLoadStatus(GdipGetImageWidth(img, dx), "Read source width")
     Call CheckImageLoadStatus(GdipGetImageHeight(img, dy), "Read source height")
-    If Width <= 0 Then Width = dx
-    If Height <= 0 Then Height = dy
-    picBitmap = createGdipBitmap(img, dx, dy, Width, Height, ImageOpacity)
+    If width <= 0 Then width = dx
+    If height <= 0 Then height = dy
+    picBitmap = createGdipBitmap(img, dx, dy, width, height, ImageOpacity)
     status = GdipDisposeImage(img)
     If status = 0 Then img = 0
     Call CheckImageLoadStatus(status, "Release file-backed bitmap")
@@ -826,7 +830,7 @@ Failed:
 End Function
 
 ' Retain the original public entry points; the old stream implementation is archived.
-Public Sub resizeAndLoadImgToDict(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer)
+Public Sub resizeAndLoadImgToDict(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal width As Long, ByVal height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer)
 #If TWINBASIC Then
     Dim thisKey As String, picBitmap As LongPtr, status As Long
 #Else
@@ -842,7 +846,7 @@ Public Sub resizeAndLoadImgToDict(ByVal thisDictionary As Object, ByVal Key As S
     End If
     ' A cached bitmap can be borrowed by live visuals; never replace it silently.
     If thisDictionary.Exists(thisKey) Then Err.Raise 457, "resizeAndLoadImgToDict", "Key already exists"
-    picBitmap = LoadScaledFileBitmap(strFilename, Width, Height, ImageOpacity)
+    picBitmap = LoadScaledFileBitmap(strFilename, width, height, ImageOpacity)
     thisDictionary.Add thisKey, picBitmap
     picBitmap = 0 ' ownership transferred to image list
     Exit Sub
@@ -856,11 +860,11 @@ End Sub
 
 ' Compatibility entry point used by the experimental TB image list (not in the 8F build).
 #If TWINBASIC Then
-Public Function loadResizeGDIPImage(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer) As LongPtr
+Public Function loadResizeGDIPImage(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal width As Long, ByVal height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer) As LongPtr
 #Else
-Public Function loadResizeGDIPImage(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal Width As Long, ByVal Height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer) As Long
+Public Function loadResizeGDIPImage(ByVal thisDictionary As Object, ByVal Key As String, ByVal strFilename As String, ByVal width As Long, ByVal height As Long, Optional ByVal fullStringKey As String = "", Optional ByVal ImageOpacity As Integer) As Long
 #End If
-    loadResizeGDIPImage = LoadScaledFileBitmap(strFilename, Width, Height, ImageOpacity)
+    loadResizeGDIPImage = LoadScaledFileBitmap(strFilename, width, height, ImageOpacity)
 End Function
 
 '---------------------------------------------------------------------------------------
@@ -871,28 +875,33 @@ End Function
 '---------------------------------------------------------------------------------------
 '
 Public Sub initialiseGDIPStartup()
+    Dim status As Long
+#If TWINBASIC Then
+    Dim newToken As LongPtr
+#Else
+    Dim newToken As Long
+#End If
 
-   On Error GoTo initialiseGDIPStartup_Error
-   
+    If gGdipOrphanedCache Then _
+        Err.Raise 5, "initialiseGDIPStartup", "A previous GDI+ cleanup was abandoned"
     If lngGDI <> 0 Then Exit Sub
 
     gdipInit.GdiplusVersion = 1
+
 #If TWINBASIC Then
-    If GdiplusStartup(lngGDI, gdipInit, ByVal vbNullPtr) <> 0 Then
+    status = GdiplusStartup(newToken, gdipInit, ByVal vbNullPtr)
 #Else
-    If GdiplusStartup(lngGDI, gdipInit, ByVal 0&) <> 0 Then
+    status = GdiplusStartup(newToken, gdipInit, ByVal 0&)
 #End If
-        MsgBox "Error loading GDI+", vbCritical
-    End If
 
-   On Error GoTo 0
-   Exit Sub
+    If status <> 0 Then _
+        Err.Raise vbObjectError + 2090, "initialiseGDIPStartup", "GdiplusStartup: " & status
+    If newToken = 0 Then _
+        Err.Raise 5, "initialiseGDIPStartup", "GDI+ startup returned no token"
 
-initialiseGDIPStartup_Error:
-
-    MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure initialiseGDIPStartup of BAS Module mGDIPImageList"
-
+    lngGDI = newToken
 End Sub
+
 
 '---------------------------------------------------------------------------------------
 ' Procedure : shutdownGdiplus
@@ -902,18 +911,15 @@ End Sub
 '---------------------------------------------------------------------------------------
 '
 Public Sub shutdownGdiplus()
-    On Error GoTo shutdownGdiplus_Error
-
+    ' The last image-list owner alone may release the shared token.
+    If gGdipOrphanedCache Then _
+        Err.Raise 5, "shutdownGdiplus", "Previous GDI+ cleanup was abandoned"
+    If gGdipImageListInstanceCount > 1 Then _
+        Err.Raise 5, "shutdownGdiplus", "Other GDI+ image lists remain active"
     If lngGDI = 0 Then Exit Sub
+
     Call GdiplusShutdown(lngGDI)
     lngGDI = 0
-
-    On Error GoTo 0
-    Exit Sub
-
-shutdownGdiplus_Error:
-
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure shutdownGdiplus of Module mGDIPImageList"
 End Sub
 
 '---------------------------------------------------------------------------------------
@@ -1177,13 +1183,13 @@ Public Sub DrawCompositeCanvas(ByVal destination As Long, ByVal canvas As clsWid
     If maxX > -Int(-(CDbl(clip.Left) + clip.Right)) Then maxX = -Int(-(CDbl(clip.Left) + clip.Right))
     If maxY > -Int(-(CDbl(clip.Top) + clip.Bottom)) Then maxY = -Int(-(CDbl(clip.Top) + clip.Bottom))
 #Else
-    If clip.Width <= 0! Or clip.Height <= 0! Then Exit Sub
+    If clip.width <= 0! Or clip.height <= 0! Then Exit Sub
     ' Only the real destination's visible rectangle constrains allocation.
     ' For a nested group this is the enclosing group's scratch surface.
     If minX < Int(CDbl(clip.x)) Then minX = Int(CDbl(clip.x))
     If minY < Int(CDbl(clip.y)) Then minY = Int(CDbl(clip.y))
-    If maxX > -Int(-(CDbl(clip.x) + clip.Width)) Then maxX = -Int(-(CDbl(clip.x) + clip.Width))
-    If maxY > -Int(-(CDbl(clip.y) + clip.Height)) Then maxY = -Int(-(CDbl(clip.y) + clip.Height))
+    If maxX > -Int(-(CDbl(clip.x) + clip.width)) Then maxX = -Int(-(CDbl(clip.x) + clip.width))
+    If maxY > -Int(-(CDbl(clip.y) + clip.height)) Then maxY = -Int(-(CDbl(clip.y) + clip.height))
 #End If
     If maxX <= minX Or maxY <= minY Then Exit Sub
     If (maxX - minX) * (maxY - minY) * 4# > MaxCompositeBytes Then _
@@ -1319,26 +1325,26 @@ Public Sub TestCompositeOpacityPixels()
     Call CreateOpacityTestBitmap(80, 80, 0&, target, graphics)
 
     Set root = New clsWidgetCanvas
-    root.Width = 5: root.Height = 5
+    root.width = 5: root.height = 5
     Set sibling = New cImageGDIP
     sibling.bitmap = redBitmap
-    sibling.Width = 8: sibling.Height = 8
+    sibling.width = 8: sibling.height = 8
     sibling.Left = 4: sibling.Top = 4
     Call root.AddChild(sibling)
     Set group = New clsWidgetCanvas
-    group.Width = 5: group.Height = 5
+    group.width = 5: group.height = 5
     group.Left = 20: group.Top = 20
     Call root.AddChild(group)
     Set red = New cImageGDIP
     red.bitmap = redBitmap
-    red.Width = 24: red.Height = 24
+    red.width = 24: red.height = 24
     Call group.AddChild(red)
     Set blue = New cImageGDIP
     blue.bitmap = blueBitmap
-    blue.Width = 24: blue.Height = 24
+    blue.width = 24: blue.height = 24
     blue.Left = 12
     Call group.AddChild(blue)
-    group.Opacity = 50
+    group.opacity = 50
 
     If Not group.GetRenderBounds(minX, minY, maxX, maxY) Then Err.Raise 5, , "Missing group bounds"
     If minX <> 20# Or minY <> 20# Or maxX <> 56# Or maxY <> 44# Then Err.Raise 5, , "Incorrect group bounds"
@@ -1352,14 +1358,14 @@ Public Sub TestCompositeOpacityPixels()
     Call CheckOpacityTestPixel(target, 48, 32, 128, "Outside nominal Canvas", True)
     Call CheckOpacityTestPixel(target, 70, 70, 0, "Outside descendants")
 
-    blue.Opacity = 50
+    blue.opacity = 50
     Call RenderOpacityTest(root, target, graphics)
     Call CheckOpacityTestPixel(target, 36, 32, 128, "Independent image alpha over opaque base")
     Call CheckOpacityTestPixel(target, 48, 32, 64, "Independent image alpha outside overlap", True)
-    blue.Opacity = 100
+    blue.opacity = 100
 
     root.CompositeOpacity = True
-    root.Opacity = 50
+    root.opacity = 50
     Call RenderOpacityTest(root, target, graphics)
     Call CheckOpacityTestPixel(target, 36, 32, 64, "Nested compositing", True)
     Call CheckOpacityTestPixel(target, 8, 8, 128, "Sibling unaffected by inner opacity")
@@ -1371,11 +1377,11 @@ Public Sub TestCompositeOpacityPixels()
     Call CheckOpacityTestPixel(target, 8, 50, 64, "Rotated overflow", True)
     Call CheckOpacityTestPixel(target, 30, 36, 0, "Rotated outside")
 
-    root.Opacity = 100
-    group.Opacity = 100
+    root.opacity = 100
+    group.opacity = 100
     Call RenderOpacityTest(root, target, graphics)
     Call CheckOpacityTestPixel(target, 8, 36, 255, "Fully opaque fast path", True)
-    group.Opacity = 0
+    group.opacity = 0
     Call RenderOpacityTest(root, target, graphics)
     Call CheckOpacityTestPixel(target, 8, 36, 0, "Zero opacity fast path")
 

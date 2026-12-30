@@ -119,8 +119,9 @@ Private Sub Class_Terminate()
 
 Class_Terminate_Error:
 
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure Class_Terminate of Class Module cImageGDIP"
+    Debug.Print "cImageGDIP termination: "; Err.Number; Err.Description
 End Sub
+
 '---------------------------------------------------------------------------------------
 ' Property  : Index
 ' Author    : beededea
@@ -673,21 +674,17 @@ Public Property Let bitmap(ByVal newValue As LongPtr)
 #Else
 Public Property Let bitmap(ByVal newValue As Long)
 #End If
-   On Error GoTo BitmapLet_Error
+    Dim rebuildAlpha As Boolean
 
     If mBitmap = newValue Then Exit Property
-    Dim rebuildAlpha As Boolean
+
     rebuildAlpha = mAlphaReady
+
+    ' Never replace a handle while its native lock is outstanding.
     Call UnlockBitmap
     mBitmap = newValue
+
     If rebuildAlpha Then Call LockBitmap
-    
-   On Error GoTo 0
-   Exit Property
-
-BitmapLet_Error:
-
-    MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Property Bitmap of Class Module cImageGDIP"
 End Property
 
 '---------------------------------------------------------------------------------------
@@ -1066,6 +1063,7 @@ Public Sub LockBitmap()
     Dim rowAddress As LongPtr
 #End If
     Dim message As String
+    Dim cleanupMessage As String
 
     On Error GoTo LockBitmap_Error
 
@@ -1112,9 +1110,20 @@ Public Sub LockBitmap()
 
 LockBitmap_Error:
     message = Err.Description
-    ' Preserve the original rectangular fallback when alpha extraction fails.
+    Resume AlphaCleanup
+
+AlphaCleanup:
+    On Error GoTo AlphaCleanup_Error
+
+    ' Rectangular fallback is safe only if the native lock is released.
     Call UnlockBitmap
     Debug.Print "Alpha cache failed for " & mName & ": " & message
+    Exit Sub
+
+AlphaCleanup_Error:
+    cleanupMessage = Err.Description
+    Err.Raise vbObjectError + 2003, "cImageGDIP.LockBitmap", _
+              message & " | unlock failed: " & cleanupMessage
 End Sub
 
 '---------------------------------------------------------------------------------------
@@ -1125,16 +1134,12 @@ End Sub
 '---------------------------------------------------------------------------------------
 '
 Public Sub UnlockBitmap()
-    ' Release the alpha cache as well as any outstanding native lock.
-    On Error GoTo UnlockBitmap_Error
+    ' Release the native lock before discarding the alpha cache.
     Call ReleaseNativeLock
     Erase mAlpha
     mAlphaReady = False
     mAlphaWidth = 0
     mAlphaHeight = 0
-    Exit Sub
-UnlockBitmap_Error:
-    MsgBox "Error " & Err.Number & " (" & Err.Description & ") in UnlockBitmap of cImageGDIP"
 End Sub
 
 Private Sub ReleaseNativeLock()

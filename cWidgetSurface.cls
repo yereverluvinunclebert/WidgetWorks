@@ -21,7 +21,7 @@ Private mDC As LongPtr
 Private mBitmap As LongPtr
 Private mOldBitmap As LongPtr
 Private mGraphics As LongPtr
-Private mSize As SIZE
+Private mSize As Size
 #Else
 Private mDC As Long
 Private mBitmap As Long
@@ -31,6 +31,14 @@ Private mSize As POINTAPI
 #End If
 Private mReady As Boolean
 
+
+'---------------------------------------------------------------------------------------
+' Procedure : Initialise
+' Author    : chatGPT
+' Date      : 30/12/2026
+' Purpose   :
+'---------------------------------------------------------------------------------------
+'
 #If TWINBASIC Then
 Public Sub Initialise(ByVal imageList As cGdipImageList, _
                       ByVal referenceDC As LongPtr, _
@@ -48,16 +56,19 @@ Public Sub Initialise(ByVal imageList As cGdipImageList, _
 #End If
     Dim errNumber As Long, errDescription As String
     If mDC <> 0 Or mBitmap <> 0 Or mGraphics <> 0 Then Err.Raise 5, "cWidgetSurface.Initialise", "Surface already allocated"
+    If Not mImageList Is Nothing Then _
+        Err.Raise 5, "cWidgetSurface.Initialise", "Image list still retained"
     If imageList Is Nothing Then Err.Raise 5, "cWidgetSurface.Initialise", "Image list required"
     If lngGDI = 0 Then Err.Raise 5, "cWidgetSurface.Initialise", "GDI+ not started"
     If width <= 0 Or height <= 0 Then Err.Raise 5, "cWidgetSurface.Initialise", "Invalid surface dimensions"
     If CDbl(width) * CDbl(height) * 4# > 2147483647# Then Err.Raise 5, "cWidgetSurface.Initialise", "Surface too large"
 
     On Error GoTo Allocate_Error
+    Call imageList.AcquireUse
     Set mImageList = imageList
 #If TWINBASIC Then
-    mSize.cx = width
-    mSize.cy = height
+    mSize.CX = width
+    mSize.CY = height
     With info.bmiHeader
         .biSize = Len(info.bmiHeader)
 #Else
@@ -115,7 +126,7 @@ End Sub
 #If TWINBASIC Then
 Public Sub Present(ByVal hwnd As LongPtr, ByVal destinationDC As LongPtr, _
                    Optional ByVal opacity As Long = 100)
-    Dim origin As POINT, blend As BLENDFUNCTION
+    Dim origin As Point, blend As BLENDFUNCTION
 #Else
 Public Sub Present(ByVal hwnd As Long, ByVal destinationDC As Long, _
                    Optional ByVal opacity As Long = 100)
@@ -169,13 +180,16 @@ Public Sub Shutdown()
         mDC = 0
     End If
 #If TWINBASIC Then
-    mSize.cx = 0
-    mSize.cy = 0
+    mSize.CX = 0
+    mSize.CY = 0
 #Else
     mSize.x = 0
     mSize.y = 0
 #End If
-    Set mImageList = Nothing
+    If Not mImageList Is Nothing Then
+        Call mImageList.ReleaseUse
+        Set mImageList = Nothing
+    End If
 End Sub
 
 Private Sub CleanupAfterError()
