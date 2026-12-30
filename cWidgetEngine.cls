@@ -27,14 +27,14 @@ Public Sub Initialise(ByVal imageList As cGdipImageList, _
     Dim canvas As clsWidgetCanvas
     Set canvas = New clsWidgetCanvas
     canvas.Name = rootName
-    canvas.Width = rootWidth
-    canvas.Height = rootHeight
+    canvas.width = rootWidth
+    canvas.height = rootHeight
     Set mImageList = imageList
     Set mRoot = canvas
 End Sub
 
-Public Property Get Root() As clsWidgetCanvas
-    Set Root = mRoot
+Public Property Get root() As clsWidgetCanvas
+    Set root = mRoot
 End Property
 
 ' The host must not remove cached bitmaps while attached images borrow them.
@@ -72,7 +72,7 @@ Public Function IsAttachedVisual(ByVal visual As IVisual) As Boolean
             IsAttachedVisual = True
             Exit Function
         End If
-        Set parent = current.Parent
+        Set parent = current.parent
         If parent Is Nothing Then Exit Function
         If Not TypeOf parent Is clsWidgetCanvas Then Exit Function
         Set parentCanvas = parent
@@ -100,7 +100,7 @@ Public Function IsInBranch(ByVal visual As IVisual, ByVal branch As IVisual) As 
             IsInBranch = True
             Exit Function
         End If
-        Set current = current.Parent
+        Set current = current.parent
     Loop
 End Function
 
@@ -136,7 +136,7 @@ Public Function CreateCanvas(ByVal parentCanvas As clsWidgetCanvas, _
                              ByVal thisWidth As Long, ByVal thisHeight As Long, _
                              Optional ByVal thisDraggable As Boolean = False) As clsWidgetCanvas
     Dim canvas As clsWidgetCanvas
-
+    
     If Not IsAttachedVisual(parentCanvas) Then Err.Raise 5, "CreateCanvas", "Parent is not in the visual tree"
     If thisWidth <= 0 Or thisHeight <= 0 Then Err.Raise 5, "CreateCanvas", "Invalid canvas dimensions"
 
@@ -145,8 +145,8 @@ Public Function CreateCanvas(ByVal parentCanvas As clsWidgetCanvas, _
         .Name = thisName
         .Left = thisX
         .Top = thisY
-        .Width = thisWidth
-        .Height = thisHeight
+        .width = thisWidth
+        .height = thisHeight
         .Draggable = thisDraggable
     End With
 
@@ -170,6 +170,7 @@ Public Function CreateImage(ByVal parentCanvas As clsWidgetCanvas, _
     Dim errNumber As Long, errDescription As String
 
     On Error GoTo CreateImage_Error
+
     If Not IsAttachedVisual(parentCanvas) Then Err.Raise 5, , "Parent is not in the visual tree"
     If mImageList Is Nothing Then Err.Raise 5, , "Image list not initialised"
     If thisWidth <= 0 Or thisHeight <= 0 Then Err.Raise 5, , "Invalid image dimensions"
@@ -184,10 +185,10 @@ Public Function CreateImage(ByVal parentCanvas As clsWidgetCanvas, _
         .bitmap = thisBitmap
         .Left = thisX
         .Top = thisY
-        .Width = thisWidth
-        .Height = thisHeight
+        .width = thisWidth
+        .height = thisHeight
         .Name = thisName
-        .Opacity = thisOpacity
+        .opacity = thisOpacity
         .Tooltip = thisTooltip
     End With
 
@@ -211,6 +212,7 @@ End Function
 ' Host must first cancel animation/capture and detach its event sinks.
 Public Sub RemoveVisual(ByVal visual As IVisual)
     Dim rootVisual As IVisual
+
     If Not IsAttachedVisual(visual) Then Err.Raise 5, "cWidgetEngine.RemoveVisual", "Visual is not in the tree"
     Set rootVisual = mRoot
     If visual Is rootVisual Then Err.Raise 5, "cWidgetEngine.RemoveVisual", "Cannot remove the root canvas"
@@ -221,7 +223,7 @@ Private Sub DestroyVisual(ByVal visual As IVisual)
     Dim parentCanvas As clsWidgetCanvas, canvas As clsWidgetCanvas
     Dim child As IVisual, img As cImageGDIP
 
-    Set parentCanvas = visual.Parent
+    Set parentCanvas = visual.parent
 
     If TypeOf visual Is clsWidgetCanvas Then
         Set canvas = visual

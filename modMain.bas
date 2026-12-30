@@ -554,55 +554,44 @@ End Sub
 ' Procedure : SetTaskbarVisibility
 ' Author    : beededea
 ' Date      : 16/12/2026
-' Purpose   :
+' Purpose   : Controls the taskbar visibility of the supplied form.
 '---------------------------------------------------------------------------------------
 '
 Public Sub SetTaskbarVisibility(ByVal frm As Form, ByVal bShow As Boolean)
-    'Dim lStyle As Long
-    
-    ' Hide the window briefly so Windows refreshes the taskbar state
+    Dim lStyle As Long
+
     On Error GoTo SetTaskbarVisibility_Error
 
-    ShowWindow frm.hWnd, SW_HIDE
-    
-    #If TWINBASIC Then
-        windowLngReturn = GetWindowLongA(fullScreenForm.hWnd, GWL_EXSTYLE)
-        SetWindowLongA fullScreenForm.hWnd, GWL_EXSTYLE, windowLngReturn Or WS_EX_LAYERED
-    #Else
-        windowLngReturn = GetWindowLong(fullScreenForm.hwnd, GWL_EXSTYLE)
-        SetWindowLong fullScreenForm.hwnd, GWL_EXSTYLE, windowLngReturn Or WS_EX_LAYERED
-    #End If
-    
-    
-    ' lStyle = GetWindowLong(frm.hWnd, GWL_EXSTYLE)
-    
-    #If TWINBASIC Then
-        If bShow Then
-            windowLngReturn = windowLngReturn Or WS_EX_APPWINDOW
-        Else
-            windowLngReturn = windowLngReturn And Not WS_EX_APPWINDOW
-        End If
-        
-        SetWindowLongA frm.hWnd, GWL_EXSTYLE, windowLngReturn
-    #Else
-        If bShow Then
-            windowLngReturn = windowLngReturn Or WS_EX_APPWINDOW
-        Else
-            windowLngReturn = windowLngReturn And Not WS_EX_APPWINDOW
-        End If
-            
-        SetWindowLong frm.hWnd, GWL_EXSTYLE, windowLngReturn       
-    #End If
-    
-    ' Restore the window
-    ShowWindow frm.hWnd, SW_SHOW
+    ' Hide the window briefly so Windows refreshes the taskbar state.
+    Call ShowWindow(frm.hWnd, SW_HIDE)
+
+#If TWINBASIC Then
+    lStyle = CLng(GetWindowLongA(frm.hWnd, GWL_EXSTYLE))
+#Else
+    lStyle = GetWindowLong(frm.hWnd, GWL_EXSTYLE)
+#End If
+
+    If bShow Then
+        lStyle = lStyle Or WS_EX_APPWINDOW
+    Else
+        lStyle = lStyle And Not WS_EX_APPWINDOW
+    End If
+
+#If TWINBASIC Then
+    Call SetWindowLongA(frm.hWnd, GWL_EXSTYLE, lStyle)
+#Else
+    Call SetWindowLong(frm.hWnd, GWL_EXSTYLE, lStyle)
+#End If
+
+    ' Restore the window.
+    Call ShowWindow(frm.hWnd, SW_SHOW)
 
     On Error GoTo 0
     Exit Sub
 
 SetTaskbarVisibility_Error:
 
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure SetTaskbarVisibility of Module modMain"
+    MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure SetTaskbarVisibility of Module modMain"
 End Sub
 
 

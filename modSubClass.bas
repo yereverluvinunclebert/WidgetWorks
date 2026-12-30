@@ -268,3 +268,11 @@ Public Sub TestWidgetInputDetach(ByVal inputHost As cWidgetInput)
     Call DetachWidgetInput(inputHost)
 End Sub
 
+' True only when the single native bridge has released all registration state.
+Public Function NativeWidgetInputDetached() As Boolean
+    NativeWidgetInputDetached = (mInput Is Nothing) And _
+                                (mHookHwnd = 0) And _
+                                (mPreviousProc = 0) And _
+                                (mHookProc = 0)
+End Function
+

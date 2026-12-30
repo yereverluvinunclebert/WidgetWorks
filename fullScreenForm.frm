@@ -98,6 +98,16 @@ Attribute VB_Exposed = False
 
 Option Explicit
 
+Private Enum WidgetLifecycleState
+    wlsStopped = 0
+    wlsStarting = 1
+    wlsRunning = 2
+    wlsStopping = 3
+    wlsCleanupFailed = 4
+End Enum
+
+Private mLifecycle As WidgetLifecycleState
+
 Private mEngine As cWidgetEngine
 Private mSurface As cWidgetSurface
 Private WithEvents mInput As cWidgetInput
@@ -138,6 +148,8 @@ Private Sub Form_Load()
     
     Call vbFormSetup
     
+    'Call TestDuplicateStartup
+    
     On Error GoTo 0
     Exit Sub
 
@@ -157,8 +169,18 @@ Public Sub vbFormSetup()
 
     Dim sWidgetOpacity As String: sWidgetOpacity = vbNullString
     Dim sWidgetZOrder As String: sWidgetZOrder = vbNullString
+    Dim errNumber As Long, errSource As String, errDescription As String
+    Dim cleanupDescription As String
+    
+    ' Reject a second startup without touching the current environment.
+    If mLifecycle <> wlsStopped Then _
+        Err.Raise 5, "vbFormSetup", "WidgetWorks is not stopped"
+    
+    mLifecycle = wlsStarting
 
     On Error GoTo vbFormSetup_Error
+    
+    tmrWidgetFrame.Enabled = False
 
 #If TWINBASIC Then
     #If Win64 Then
@@ -230,6 +252,9 @@ Public Sub vbFormSetup()
     Set mSurface = New cWidgetSurface
     Call mSurface.Initialise(thisImageList, thisHDC, screenWidthPixels, screenHeightPixels)
     
+    ' Temporary Stage 1C1 fault injection - Test A.
+    'Err.Raise 5, "Stage1C1Test", "Forced startup failure after surface allocation"
+    
     ' Create the visual objects from the pre-loaded image dictionary.
     Debug.Print "8G5: 11 Create single images"
     Call addSingleImagesToFullScreenDisplay
@@ -257,12 +282,14 @@ Public Sub vbFormSetup()
     Call mInput.Initialise(Me.hwnd, mEngine, mScheduler)
     Debug.Print "8G5: 16 Attach subclass"
     
-' Phase IIA Stage 1B temporary diagnostic test.
-Call TestInputLifecycle(10)
-
-Call AttachWidgetInput(mInput)
+    ' Phase IIA Stage 1B temporary diagnostic test.
+    'Call TestInputLifecycle(10)
     
+    Call AttachWidgetInput(mInput)
     Debug.Print "8G5: Startup completed"
+    
+    ' Temporary Stage 1C1 fault injection - Test B.
+    'Err.Raise 5, "Stage1C1Test", "Forced startup failure after native attachment"
     
     ' Demo: How to control the taskbar visibility at runtime
     fullScreenForm.Caption = CanvasName
@@ -274,16 +301,46 @@ Call AttachWidgetInput(mInput)
     ' now we paint the image using Cairo, (unfinished) Cairo HAS to load from file as the process to get Cairo to load from a collection is rather tricky using VB6 (Cairo requires a callback as input)
     'Call drawAlphaPngCairo(GetDC(0&), hVBFormHwnd, App.Path & "\player.png", 50, 350)
 
-
+    mLifecycle = wlsRunning
+    Call UpdateFrameTimer
+    Debug.Print "WidgetWorks lifecycle: Running"
 
     On Error GoTo 0
     Exit Sub
 
 vbFormSetup_Error:
+    errNumber = Err.Number
+    errSource = Err.Source
+    errDescription = Err.Description
+    Debug.Print "WidgetWorks startup failed: "; errNumber; errSource; errDescription
 
-    Debug.Print "8G5 startup error: " & Err.Number & " | " & Err.Source & " | " & Err.Description
+    mLifecycle = wlsCleanupFailed
+    Resume StartupRollback
 
-     MsgBox "Error " & Err.Number & " (" & Err.Description & ") in procedure vbFormSetup of Module modMain"
+StartupRollback:
+    On Error GoTo StartupRollback_Error
+    Call ShutdownWidgetEngine
+    
+'Debug.Print "Rollback - stopped: "; (mLifecycle = wlsStopped)
+'Debug.Print "Rollback - native input detached: "; NativeWidgetInputDetached()
+'Debug.Print "Rollback - input released: "; (mInput Is Nothing)
+'Debug.Print "Rollback - scheduler released: "; (mScheduler Is Nothing)
+'Debug.Print "Rollback - engine released: "; (mEngine Is Nothing)
+'Debug.Print "Rollback - root released: "; (mRoot Is Nothing)
+'Debug.Print "Rollback - surface released: "; (mSurface Is Nothing)
+'Debug.Print "Rollback - image list released: "; (thisImageList Is Nothing)
+'Debug.Print "Rollback - event sinks released: "; (mEventHostCollection Is Nothing)
+'Debug.Print "Rollback - timer disabled: "; Not tmrWidgetFrame.Enabled
+'Debug.Print "Rollback - borrowed HDC cleared: "; (thisHDC = 0)
+    
+    On Error GoTo 0
+    Err.Raise errNumber, errSource, errDescription
+
+StartupRollback_Error:
+    cleanupDescription = Err.Description
+    On Error GoTo 0
+    Err.Raise errNumber, errSource, errDescription & _
+              " | Startup rollback failed: " & cleanupDescription
 
 End Sub
 '---------------------------------------------------------------------------------------
@@ -296,6 +353,8 @@ End Sub
 Private Sub Form_MouseUp(button As Integer, shift As Integer, x As Single, y As Single)
 
     On Error GoTo Form_MouseUp_Error
+    
+    If mLifecycle = wlsStopping Then Exit Sub ' dean
 
     If button = 2 Then 'right click to display a menu
         PopupMenu menuForm.mnuMainMenu, vbPopupMenuRightButton
@@ -317,48 +376,49 @@ End Sub
 ' Purpose   :
 '---------------------------------------------------------------------------------------
 '
+' Unload the host only after WidgetWorks has shut down successfully.
 Private Sub Form_Unload(Cancel As Integer)
     On Error GoTo Form_Unload_Error
 
-    Call ReleaseVisuals
-    If Not mSurface Is Nothing Then Call mSurface.Shutdown
-    Set mSurface = Nothing
-
-    ' Release the resource owner last. Its Class_Terminate clears the
-    ' image list and shuts down GDI+ when the last list is released.
-    Set thisImageList = Nothing
-
-    ' The form owns its HDC; do not release it using ReleaseDC.
-    thisHDC = 0
-    ' hVBFormHwnd = 0  ' 8G5: experimental API host only
-
+    'Call TestWidgetShutdown
+    
+    Call ShutdownWidgetEngine
     Unload menuForm
     Exit Sub
 
 Form_Unload_Error:
     Cancel = 1
-    MsgBox "Error " & Err.Number & " (" & Err.Description & ") in Form_Unload of fullScreenForm"
+    MsgBox "Error " & Err.Number & " (" & Err.Description & _
+           ") in Form_Unload of fullScreenForm"
 End Sub
 
-Public Sub ReleaseVisuals()
+' Release the visual tree and its input, animation and event dependencies.
+Private Sub ReleaseVisuals()
     Dim eventHost As cImageEventHost
 
-    ' Restore native WndProc before releasing any state it might use.
-    If Not mInput Is Nothing Then Call DetachWidgetInput(mInput)
-    tmrWidgetFrame.Enabled = False
+    Debug.Print "Shutdown: input"
+    If Not mInput Is Nothing Then
+        Call mInput.SuspendInput
+        Call DetachWidgetInput(mInput)
+    End If
+    If Not NativeWidgetInputDetached() Then _
+        Err.Raise 5, "ReleaseVisuals", "Native input still attached"
+
     If Not mInput Is Nothing Then Call mInput.Shutdown
     Set mInput = Nothing
+
+    Debug.Print "Shutdown: scheduler"
     If Not mScheduler Is Nothing Then Call mScheduler.Shutdown
     Set mScheduler = Nothing
     Call ClearDemoAnimationReferences
 
-    ' Application event sinks are owned by the host, not by the engine.
+    Debug.Print "Shutdown: event sinks"
     If Not mEventHostCollection Is Nothing Then
         For Each eventHost In mEventHostCollection
             If Not eventHost.bubblingEventImg Is Nothing Then
-                ' Defensive cleanup for any legacy sink outside the tree.
+                ' Defensive cleanup for a legacy image outside the tree.
                 If Not IsAttachedVisual(eventHost.bubblingEventImg) Then
-                    eventHost.bubblingEventImg.UnlockBitmap
+                    Call eventHost.bubblingEventImg.UnlockBitmap
                     eventHost.bubblingEventImg.bitmap = 0
                 End If
                 Set eventHost.bubblingEventImg = Nothing
@@ -368,10 +428,11 @@ Public Sub ReleaseVisuals()
     Set mEventHostCollection = Nothing
     Set mDemoCanvas = Nothing
     Set mGaugeCanvas = Nothing
+
+    Debug.Print "Shutdown: visual tree"
     If Not mEngine Is Nothing Then Call mEngine.Shutdown
     Set mRoot = Nothing
     Set mEngine = Nothing
-    ' The form still retains thisImageList until after surface shutdown.
 End Sub
 
 ' ----------------------------------------------------------------
@@ -545,6 +606,8 @@ Public Sub registerImageEvents(ByVal img As cImageGDIP, _
 
     On Error GoTo registerImageEvents_Error
 
+    If Not EngineAcceptsWork() Then _
+        Err.Raise 5, "registerImageEvents", "Engine is not accepting work"
     ' Cache alpha for hit testing; no native lock remains after this call.
     If Not alphaPrepared Then img.LockBitmap
 
@@ -643,6 +706,9 @@ Public Function CreateCanvas(ByVal parentCanvas As clsWidgetCanvas, _
                              ByVal thisX As Long, ByVal thisY As Long, _
                              ByVal thisWidth As Long, ByVal thisHeight As Long, _
                              Optional ByVal thisDraggable As Boolean = False) As clsWidgetCanvas
+    If Not EngineAcceptsWork() Then _
+    Err.Raise 5, "CreateCanvas", "Engine is not accepting work"
+        
     If mEngine Is Nothing Then Err.Raise 5, "CreateCanvas", "Engine not initialised"
     Set CreateCanvas = mEngine.CreateCanvas(parentCanvas, thisName, thisX, thisY, _
                                             thisWidth, thisHeight, thisDraggable)
@@ -693,7 +759,8 @@ End Sub
 Public Sub RemoveVisual(ByVal visual As IVisual, _
                         Optional ByVal thisRefresh As Boolean = True)
     Dim rootVisual As IVisual
-
+    If Not EngineAcceptsWork() Then _
+        Err.Raise 5, "RemoveVisual", "Engine is not accepting work"
     If Not IsAttachedVisual(visual) Then Err.Raise 5, "RemoveVisual", "Visual is not in the tree"
     Set rootVisual = root
     If visual Is rootVisual Then Err.Raise 5, "RemoveVisual", "Cannot remove the root canvas"
@@ -917,14 +984,20 @@ End Sub
 ' Stage 8D1: request a redraw without rendering immediately. Multiple requests
 ' before the next timer event are represented by a single dirty flag.
 Public Sub RequestWidgetRefresh()
+    If Not EngineAcceptsWork() Then Exit Sub
     If mScheduler Is Nothing Then Exit Sub
     Call mScheduler.RequestWidgetRefresh
     Call UpdateFrameTimer
 End Sub
 
+' Enable the timer only when the running environment has pending work.
 Private Sub UpdateFrameTimer()
     Dim needed As Boolean
-    If Not mScheduler Is Nothing Then needed = mScheduler.HasWork
+
+    If mLifecycle = wlsRunning Then
+        If Not mScheduler Is Nothing Then needed = mScheduler.HasWork
+    End If
+
     If tmrWidgetFrame.Enabled <> needed Then tmrWidgetFrame.Enabled = needed
 End Sub
 
@@ -997,6 +1070,7 @@ End Sub
 
 Private Sub tmrWidgetFrame_Timer()
     Dim scheduler As cWidgetScheduler
+    If mLifecycle <> wlsRunning Then Exit Sub
     If mScheduler Is Nothing Or mFrameBusy Then Exit Sub
     Set scheduler = mScheduler
     If Not scheduler.Ready Then Exit Sub
@@ -1293,6 +1367,7 @@ End Sub
 ' Presentation policy belongs to this host; native resource ownership does not.
 Public Sub RedrawWidgets(Optional ByVal raiseOnError As Boolean = False)
     On Error GoTo Redraw_Error
+    If Not EngineAcceptsWork() Then Exit Sub
     If mSurface Is Nothing Or mRoot Is Nothing Then Exit Sub
     If Not mSurface.Ready Then Exit Sub
     Call mSurface.Render(mRoot)
@@ -1399,3 +1474,159 @@ Private Sub TestInputLifecycle(ByVal testCount As Long)
     Debug.Print "Input lifecycle: "; testCount; " cycles passed"
 End Sub
 
+
+' Shut down the widget environment without unloading its host form.
+Public Sub ShutdownWidgetEngine()
+    Dim errNumber As Long, errSource As String, errDescription As String
+
+    If mLifecycle = wlsStopped Then
+        Debug.Print "Shutdown: already stopped"
+        Exit Sub
+    End If
+
+    If mLifecycle = wlsStarting Or mLifecycle = wlsStopping Then _
+        Err.Raise 5, "ShutdownWidgetEngine", "A lifecycle operation is in progress"
+
+    If mFrameBusy Then _
+        Err.Raise 5, "ShutdownWidgetEngine", "A widget frame is still in progress"
+
+    On Error GoTo Shutdown_Error
+    mLifecycle = wlsStopping
+    Debug.Print "WidgetWorks lifecycle: Stopping"
+
+    ' Prevent the frame timer from restarting during disposal.
+    tmrWidgetFrame.Enabled = False
+
+    Call ReleaseVisuals
+
+    Debug.Print "Shutdown: drawing surface"
+    If Not mSurface Is Nothing Then Call mSurface.Shutdown
+    Set mSurface = Nothing
+
+    Debug.Print "Shutdown: image list"
+    ' The last image-list owner releases its bitmaps and GDI+.
+    Set thisImageList = Nothing
+
+    ' The HDC belongs to the form, not the engine.
+    thisHDC = 0
+
+    Call ShowWindow(Me.hwnd, SW_HIDE)
+
+    mLifecycle = wlsStopped
+    Debug.Print "WidgetWorks lifecycle: Stopped"
+    Debug.Print "GDI+ image lists="; gGdipImageListInstanceCount; _
+                " token="; lngGDI
+    Exit Sub
+
+Shutdown_Error:
+    errNumber = Err.Number
+    errSource = Err.Source
+    errDescription = Err.Description
+
+    mLifecycle = wlsCleanupFailed
+
+    Debug.Print "WidgetWorks shutdown failed: "; _
+                errNumber; errSource; errDescription
+
+    Err.Raise errNumber, errSource, errDescription
+End Sub
+
+' Verify disposal even when the caller retains old object references.
+Private Sub TestWidgetShutdown()
+    Dim oldInput As cWidgetInput
+    Dim oldScheduler As cWidgetScheduler
+    Dim oldEngine As cWidgetEngine
+    Dim oldSurface As cWidgetSurface
+    Dim oldRoot As clsWidgetCanvas
+    Dim child As IVisual
+    Dim oldImage As cImageGDIP
+
+    Set oldInput = mInput
+    Set oldScheduler = mScheduler
+    Set oldEngine = mEngine
+    Set oldSurface = mSurface
+    Set oldRoot = mRoot
+
+    ' The demo's first root child is an image.
+    If Not oldRoot Is Nothing Then
+        If oldRoot.ChildCount > 0 Then
+            Set child = oldRoot.GetChild(1)
+            If TypeOf child Is cImageGDIP Then Set oldImage = child
+        End If
+    End If
+
+    Call ShutdownWidgetEngine
+
+    If mLifecycle <> wlsStopped Then Err.Raise 5, "TestWidgetShutdown", "Engine not stopped"
+    If tmrWidgetFrame.Enabled Then Err.Raise 5, "TestWidgetShutdown", "Timer still enabled"
+    If Not NativeWidgetInputDetached() Then Err.Raise 5, "TestWidgetShutdown", "Native input still attached"
+
+    If Not oldInput Is Nothing Then
+        If oldInput.WindowHandle <> 0 Then Err.Raise 5, "TestWidgetShutdown", "Input still initialised"
+    End If
+    If Not oldScheduler Is Nothing Then
+        If oldScheduler.Ready Or oldScheduler.HasWork Then _
+            Err.Raise 5, "TestWidgetShutdown", "Scheduler still active"
+        If oldScheduler.AnimationCount <> 0 Or oldScheduler.NotificationCount <> 0 Then _
+            Err.Raise 5, "TestWidgetShutdown", "Animation references retained"
+    End If
+    If Not oldEngine Is Nothing Then
+        If Not oldEngine.root Is Nothing Then Err.Raise 5, "TestWidgetShutdown", "Engine still owns root"
+    End If
+    If Not oldRoot Is Nothing Then
+        If oldRoot.ChildCount <> 0 Then Err.Raise 5, "TestWidgetShutdown", "Root still owns children"
+    End If
+    If Not oldImage Is Nothing Then
+        If oldImage.bitmap <> 0 Then Err.Raise 5, "TestWidgetShutdown", "Borrowed bitmap still set"
+        If Not child.parent Is Nothing Then Err.Raise 5, "TestWidgetShutdown", "Image still has parent"
+    End If
+    If Not oldSurface Is Nothing Then
+        If oldSurface.Ready Then Err.Raise 5, "TestWidgetShutdown", "Surface still ready"
+    End If
+
+    If Not mInput Is Nothing Or Not mScheduler Is Nothing Or _
+       Not mEngine Is Nothing Or Not mRoot Is Nothing Or _
+       Not mSurface Is Nothing Or Not thisImageList Is Nothing Or _
+       Not mEventHostCollection Is Nothing Then _
+        Err.Raise 5, "TestWidgetShutdown", "Host still retains a component"
+
+    Call ShutdownWidgetEngine
+    Debug.Print "Widget shutdown: all checks passed"
+End Sub
+
+' Verify that an accidental second startup cannot replace the running engine.
+Private Sub TestDuplicateStartup()
+    Dim oldEngine As cWidgetEngine
+    Dim oldRoot As clsWidgetCanvas
+    Dim errNumber As Long, errSource As String, errDescription As String
+
+    Set oldEngine = mEngine
+    Set oldRoot = mRoot
+    On Error GoTo StartupRejected
+    Call vbFormSetup
+    On Error GoTo 0
+    Err.Raise 5, "TestDuplicateStartup", "Second startup was accepted"
+
+StartupRejected:
+    errNumber = Err.Number
+    errSource = Err.Source
+    errDescription = Err.Description
+    On Error GoTo 0
+
+    If errNumber <> 5 Or errSource <> "vbFormSetup" Or _
+       errDescription <> "WidgetWorks is not stopped" Then _
+        Err.Raise errNumber, errSource, errDescription
+
+    If Not mEngine Is oldEngine Or Not mRoot Is oldRoot Or _
+       mLifecycle <> wlsRunning Then _
+        Err.Raise 5, "TestDuplicateStartup", "Running environment changed"
+
+    Debug.Print "Duplicate startup: correctly rejected"
+End Sub
+
+
+
+' Allow setup to create visuals, but reject work during or after shutdown.
+Private Function EngineAcceptsWork() As Boolean
+    EngineAcceptsWork = (mLifecycle = wlsStarting Or mLifecycle = wlsRunning)
+End Function

@@ -44,6 +44,8 @@ Private mDragCanvas As clsWidgetCanvas
 Private mDragOffsetX As Double
 Private mDragOffsetY As Double
 
+Private mSuspended As Boolean
+
 ' The native bridge snapshots this before processing move/up messages.
 Friend Property Get Dragging() As Boolean
     Dragging = Not (mDragCanvas Is Nothing)
@@ -62,6 +64,7 @@ Public Sub Initialise(ByVal hwnd As Long, ByVal engine As cWidgetEngine, _
     Set mEngine = engine
     Set mScheduler = scheduler
     mHwnd = hwnd
+    mSuspended = False
 End Sub
 
 #If TWINBASIC Then
@@ -72,9 +75,9 @@ Public Property Get WindowHandle() As Long
     WindowHandle = mHwnd
 End Property
 
-' Detach native hook before calling Shutdown.
+' Detach the native hook before releasing controller dependencies.
 Public Sub Shutdown()
-    Call CancelVisualCapture
+    Call SuspendInput
     mHwnd = 0
     Set mScheduler = Nothing
     Set mEngine = Nothing
@@ -197,6 +200,7 @@ Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As Long, ByVal lParam 
     Dim button As Integer, shift As Integer
     Dim visual As IVisual
     Dim rootCanvas As clsWidgetCanvas
+    If mSuspended Then Exit Sub
     If mHwnd = 0 Or mEngine Is Nothing Then Exit Sub
     On Error GoTo Input_Error
     Select Case Msg
@@ -308,4 +312,15 @@ Friend Sub ProcessMessage(ByVal Msg As Long, ByVal wParam As Long, ByVal lParam 
 Input_Error:
     Debug.Print "cWidgetInput: " & Err.Number & " - " & Err.Description
     Call CancelVisualCapture
+End Sub
+
+' Stop input and release our capture before restoring the native hook.
+Friend Sub SuspendInput()
+    mSuspended = True
+    Call CancelVisualCapture
+
+    If mHwnd <> 0 Then
+        If GetCapture() = mHwnd Then _
+            Err.Raise 5, "cWidgetInput.SuspendInput", "Native capture not released"
+    End If
 End Sub

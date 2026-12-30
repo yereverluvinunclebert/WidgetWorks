@@ -23,7 +23,7 @@ Private Type tBitmap
     bmPlanes As Integer
     bmBitsPixel As Integer
     bmBits As LongPtr
-End Type
+End Type ' testing
 
 '---------------------------------------------------------------------------------------
 ' Procedure : HBitmapFromPicture
