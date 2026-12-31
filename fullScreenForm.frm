@@ -269,11 +269,9 @@ Public Sub vbFormSetup()
     
     ' Render the complete visual tree and present the finished bitmap once.
     Debug.Print "8G5: 13 Initial render and presentation"
-    #If TWINBASIC Then
-        Call RedrawWidgets(True)
-    #Else
-        Call RedrawWidgets
-    #End If
+     
+    Call RedrawWidgets(True)
+ 
     mScheduledFrames = 0
     Debug.Print "8G5: 14 Initialise scheduler"
     Set mScheduler = New cWidgetScheduler
@@ -726,6 +724,9 @@ Public Function CreateImage(ByVal parentCanvas As clsWidgetCanvas, _
     Dim img As cImageGDIP
     Dim errNumber As Long, errDescription As String
     On Error GoTo CreateImage_Error
+    
+    If Not EngineAcceptsWork() Then _
+        Err.Raise 5, "CreateImage", "Engine is not accepting work"
     If mEngine Is Nothing Then Err.Raise 5, , "Engine not initialised"
     Set img = mEngine.CreateImage(parentCanvas, thisKey, thisX, thisY, _
                                   thisWidth, thisHeight, thisName, thisOpacity, thisTooltip)
@@ -1020,6 +1021,8 @@ Public Function StartVisualAnimation(ByVal visual As IVisual, _
                          ByVal durationMs As Long, _
                          Optional ByVal easing As VisualAnimationEasing = vaLinear) As cVisualAnimation
     Dim animation As cVisualAnimation
+    If Not EngineAcceptsWork() Then _
+        Err.Raise 5, "StartVisualAnimation", "Engine is not accepting work"
     If mScheduler Is Nothing Then Err.Raise 5, "StartVisualAnimation", "Scheduler not ready"
     Set animation = mScheduler.StartVisualAnimation(visual, propertyId, destination, durationMs, easing)
     ' Native capture is a host responsibility, not a scheduler responsibility.
@@ -1372,6 +1375,7 @@ Public Sub RedrawWidgets(Optional ByVal raiseOnError As Boolean = False)
     If Not EngineAcceptsWork() Then Exit Sub
     If mSurface Is Nothing Or mRoot Is Nothing Then Exit Sub
     If Not mSurface.Ready Then Exit Sub
+        'Err.Raise 5, "Stage1C1Test", "Artificially caused error"
     Call mSurface.Render(mRoot)
     Call mSurface.Present(Me.hwnd, thisHDC, mWindowOpacity)
     Exit Sub
